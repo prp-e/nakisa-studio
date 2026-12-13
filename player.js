@@ -1,3 +1,4 @@
+import { windowNotes } from "./roll.js";
 import { mixer } from "./engine.js";
 import { advanceLive, livePattern } from "./scenes.js";
 import { bar } from "./song.js";
@@ -35,6 +36,7 @@ export class Player {
     this.next = this.ctx.currentTime + 0.04;
     this.bus.update(song.tracks);
     clearInterval(this.timer);
+    let chase = true;
     const pump = () => {
       const tick = 60 / song.bpm / 48;
       if (this.next < this.ctx.currentTime - 0.1)
@@ -46,7 +48,39 @@ export class Player {
           advanceLive(song, this, b);
           this.onBar?.(b);
         }
-        song.tracks.forEach((tr, i) =>
+        song.tracks.forEach((tr, i) => {
+          const sequence = this.live ? tr.loops?.[this.live[i]] : tr.clips;
+          const column = this.live
+            ? sequence
+              ? this.steps[i] % sequence.length
+              : null
+            : b;
+          const limit = this.live
+            ? sequence
+              ? sequence.length - column
+              : 1
+            : (this.loop ? this.loopEnd / bar : tr.clips.length) - b;
+          if (
+            chase &&
+            sequence &&
+            tr.kit == null &&
+            !tr.audio &&
+            tr.patch.arp === "Off"
+          ) {
+            for (const n of windowNotes(
+              { ...tr, clips: sequence },
+              column,
+              1,
+            )) {
+              if (n.t < from && n.t + n.d > from)
+                this.bus.note(
+                  tr,
+                  n,
+                  this.next,
+                  (Math.min(n.t + n.d, limit * bar) - from) * tick,
+                );
+            }
+          }
           this.bus.schedule(
             tr,
             this.live
@@ -56,13 +90,18 @@ export class Player {
             from + 4,
             this.next,
             tick,
-            this.live ? null : b,
-          ),
-        );
+            tr.audio && this.live ? null : column,
+            sequence,
+            limit * bar,
+          );
+        });
+        chase = false;
         this.next += tick * 4;
         this.pos += 4;
-        if (this.loop && !this.live && this.pos >= this.loopEnd)
+        if (this.loop && !this.live && this.pos >= this.loopEnd) {
           this.pos = this.loopStart;
+          chase = true;
+        }
         if (this.loop && this.live && this.pos % bar === 0) this.pos -= bar;
         this.pos %= bar * song.tracks[0].clips.length;
       }

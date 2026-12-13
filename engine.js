@@ -153,8 +153,18 @@ export function mixer(c, analyser) {
     const solo = tracks.some((t) => t.solo);
     for (const tr of tracks) channel(tr).update(solo);
   }
-  function schedule(track, index, from, until, start, tick, column) {
-    if (index < 0) return;
+  function schedule(
+    track,
+    index,
+    from,
+    until,
+    start,
+    tick,
+    column,
+    sequence = track.clips,
+    limit = Infinity,
+  ) {
+    if (index < 0 && track.patch.arp === "Off") return;
     if (track.audio) {
       if (from !== 0) return;
       let bars = 0;
@@ -167,9 +177,14 @@ export function mixer(c, analyser) {
       note(track, { offset }, start, seconds);
       return;
     }
-    for (const n of events(track, index))
+    for (const n of events(track, index, sequence, column))
       if (n.t >= from && n.t < until)
-        note(track, n, start + (n.t - from) * tick, n.d * tick);
+        note(
+          track,
+          n,
+          start + (n.t - from) * tick,
+          Math.min(n.d, limit - n.t) * tick,
+        );
   }
   function dispose() {
     master.disconnect();
@@ -196,7 +211,17 @@ export async function render(song) {
   function schedule(start) {
     for (let i = start; i < Math.min(length, start + batch); i++) {
       for (const tr of song.tracks)
-        bus.schedule(tr, tr.clips[i], 0, bar, i * bar * tick, tick, i);
+        bus.schedule(
+          tr,
+          tr.clips[i],
+          0,
+          bar,
+          i * bar * tick,
+          tick,
+          i,
+          tr.clips,
+          (length - i) * bar,
+        );
     }
   }
   schedule(0);

@@ -98,13 +98,19 @@ export const bank = Object.entries(families).flatMap(
       speed: 24,
     })),
 );
-export function events(track, index) {
+export function events(track, index, sequence, column) {
   const notes = track.patterns[index] || [],
     { arp, speed } = track.patch;
   if (arp === "Off" || track.kit != null || track.audio) return notes;
+  const source = [...notes];
+  if (sequence)
+    for (let k = 1; k <= Math.min(16, column); k++) {
+      for (const n of track.patterns[sequence[column - k]] || [])
+        if (n.t + n.d > k * bar) source.push({ ...n, t: n.t - k * bar });
+    }
   const out = [];
   for (let t = 0; t < bar; t += speed) {
-    const held = notes
+    const held = source
       .filter((n) => n.t <= t && n.t + n.d > t)
       .sort((a, b) => a.p - b.p);
     if (!held.length) continue;
