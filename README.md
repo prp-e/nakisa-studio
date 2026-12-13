@@ -1,6 +1,14 @@
 # Nakisa Studio
 
-A browser-based digital audio workstation for psybient, psychill and trance. The Eclipse workspace is a playable early build. It opens with **Silk Road**, a three-track arrangement at 84 BPM. The 128 bars run for 6:06 before the export tail.
+A browser and desktop digital audio workstation for psybient, psychill and trance. The Eclipse workspace is a playable early build. It opens with **Silk Road**, a three-track arrangement at 84 BPM. The 128 bars run for 6:06 before the export tail.
+
+## Desktop
+
+[Download Nakisa Studio](https://github.com/prp-e/nakisa-studio/releases/latest) for Windows x64 (EXE installer) or Apple Silicon Macs (open the DMG and drag the app to Applications). Windows builds are unsigned. Mac builds use an ad-hoc signature without notarization. Your system may warn or block installation.
+
+The Electron app runs offline. Use **File → Save project** and **File → Open project** to move songs between the browser and the desktop app. Local preset libraries are separate. Save before closing.
+
+To run from source, use Node.js 24 and run `npm ci` followed by `npm run desktop`. Use `npm run package:mac` on Apple Silicon or `npm run package:win` on Windows x64 to build in `release/`. Version tags trigger native installation checks and publish both installers with SHA-256 checksums after both pass.
 
 ## Silk Road
 
