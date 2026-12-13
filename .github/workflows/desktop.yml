@@ -1,0 +1,54 @@
+name: Desktop
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: mac
+            ext: dmg
+          - os: windows-latest
+            target: win
+            ext: exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package:${{ matrix.target }}
+      - name: Verify the disk image and launch its app
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil verify release/*.dmg
+          mount="$RUNNER_TEMP/nakisa"
+          hdiutil attach release/*.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/Nakisa Studio.app"
+          bin="$mount/Nakisa Studio.app/Contents/MacOS/Nakisa Studio"
+          lipo "$bin" -verify_arch arm64
+          node desktop/smoke.mjs "$bin"
+      - name: Install for the runner and launch the installed app
+        if: runner.os == 'Windows'
+        run: |
+          $installer = (Get-ChildItem release/*.exe).FullName
+          $dest = "$env:RUNNER_TEMP\Nakisa"
+          $result = Start-Process -FilePath $installer -ArgumentList "/S /currentuser /D=$dest" -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installation failed" }
+          node desktop/smoke.mjs "$dest\Nakisa Studio.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: release/*.${{ matrix.ext }}
+          if-no-files-found: error
