@@ -448,9 +448,24 @@ async function action(str, e) {
       ui.oct = Math.max(0, Math.min(96, ui.oct + (a === "lower" ? -12 : 12)));
       return roll();
     case "copy":
+      if (!player.live) {
+        const source = copyBar(tr(), ui.b);
+        if (!source) return tell("This bar is empty");
+        clipboardBar = source;
+        return tell("Copied bar " + (ui.b + 1));
+      }
       buffer = structuredClone(notes());
       return tell("Pattern copied");
     case "paste":
+      if (!player.live) {
+        if (!canPaste(tr(), clipboardBar))
+          return tell("Copy a compatible bar first");
+        mark();
+        pasteBar(song, tr(), ui.b, clipboardBar);
+        select(ui.i, ui.b);
+        tell("Pasted into bar " + (ui.b + 1));
+        break;
+      }
       if (!buffer || buffer.some((n) => n.p < 8 != (tr().kit != null)))
         return tell("Copy a compatible pattern first");
       mark();
@@ -562,12 +577,9 @@ document.oncontextmenu = (e) => {
   };
   paste.onclick = () => {
     barMenu.hidePopover();
-    mark();
-    pasteBar(song, track, b, clipboardBar);
     select(i, b);
     ui.mix = false;
-    draw();
-    tell("Pasted into bar " + (b + 1));
+    action("paste", e).catch(report);
   };
   barMenu.showPopover();
   barMenu.style.left =

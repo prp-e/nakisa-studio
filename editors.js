@@ -281,8 +281,13 @@ export function editor(song, ui) {
       !ui.live && tr.clips[ui.b] < 0 ? "Empty" : letters[ui.pat],
     ) +
     "</select>" +
-    btn("copy", "Copy", false, "Copy notes starting in the selected bar") +
-    btn("paste", "Paste", false, "Paste into the selected bar") +
+    btn("copy", "Copy", false, ui.live ? "Copy pattern" : "Copy selected bar") +
+    btn(
+      "paste",
+      "Paste",
+      false,
+      ui.live ? "Paste pattern" : "Paste into the selected bar",
+    ) +
     btn("clear", "Clear", false, "Clear notes starting in the selected bar") +
     "</div>";
   if (tr.audio)
