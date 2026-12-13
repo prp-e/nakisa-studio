@@ -29,6 +29,7 @@ const ui = {
   span: 4,
   shape: "Note",
   live: false,
+  scenes: false,
   v: 0.75,
   mix: false,
   capture: false,
@@ -360,9 +361,36 @@ async function action(str, e) {
         const b = Math.floor(player.pos / bar);
         player.stop(b * bar);
         player.loop = false;
+        ui.scenes = false;
         enterLive(song, player, b);
       }
       break;
+    case "metronome":
+      player.metronome = !player.metronome;
+      return lanes();
+    case "scenes":
+      ui.scenes = !ui.scenes;
+      if (!ui.scenes) player.follow = false;
+      return lanes();
+    case "launch": {
+      const track = song.tracks[i];
+      if (player.queued.has(i)) {
+        player.queued.delete(i);
+        return lanes();
+      }
+      const first = track.loops
+        ? track.loops.findIndex((ids) =>
+            ids.some((id) => track.patterns[id]?.length),
+          )
+        : track.patterns.slice(0, 4).findIndex((ns) => ns.length);
+      const id = player.live[i] >= 0 ? player.live[i] : first;
+      if (id < 0) {
+        select(i);
+        draw();
+        return tell("Draw a pattern to launch this track");
+      }
+      return action("clip:" + i + ":" + id, e);
+    }
     case "follow":
       followSong(song, player, Math.floor(player.pos / bar));
       await startLive();
@@ -834,6 +862,8 @@ function frame(ms) {
   requestAnimationFrame(frame);
   if (ms - last < 42) return;
   last = ms;
+  const dots = $("#liveBeat");
+  if (dots) dots.dataset.beat = player.beat;
   const section = $("#section");
   const column = Math.floor(player.pos / bar);
   if (section && lastVisibleBar !== column) {

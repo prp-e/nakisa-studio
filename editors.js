@@ -84,15 +84,25 @@ export function arrange(song, ui, player) {
     (live
       ? btn("capture", ui.capture ? "Capturing" : "Capture", ui.capture)
       : btn("more", "+ 4 bars")) +
+    (live
+      ? btn("scenes", "Scenes", ui.scenes, "Enable whole-scene launches")
+      : "") +
     (song.scenes
       ? live
-        ? btn("follow", "Follow", player.follow, "Follow the song sections")
+        ? ui.scenes
+          ? btn("follow", "Follow", player.follow, "Follow the song sections")
+          : ""
         : '<select aria-label="Jump to section" id="section">' +
           options(
             song.scenes.map((s) => s.start + 1 + " · " + s.name),
             "",
           ) +
           "</select>"
+      : "") +
+    (live
+      ? '<button id="liveBeat" data-act="metronome" aria-label="Metronome" aria-pressed="' +
+        player.metronome +
+        '" title="Toggle audible metronome"><span>Click</span><i></i><i></i><i></i><i></i></button>'
       : "") +
     btn("help", "?") +
     '</div><div class="scroll"><div style="--lanes:' +
@@ -101,11 +111,15 @@ export function arrange(song, ui, player) {
     length * (live && song.scenes ? 53 : length > 32 ? 22 : 13) +
     'px);height:100%"><div class="ruler">' +
     Array.from({ length }, (_, i) =>
-      btn(
-        (live ? "scene:" : "seek:") + i,
-        live ? "▶ " + escape(song.scenes?.[i].name ?? letters[i]) : i + 1,
-        live && player.live.every((id) => id === i),
-      ),
+      live && !ui.scenes
+        ? '<span class="liveHeading">' +
+          escape(song.scenes?.[i].name ?? letters[i]) +
+          "</span>"
+        : btn(
+            (live ? "scene:" : "seek:") + i,
+            live ? "▶ " + escape(song.scenes?.[i].name ?? letters[i]) : i + 1,
+            live && player.live.every((id) => id === i),
+          ),
     ).join("") +
     "</div>" +
     song.tracks
@@ -117,7 +131,19 @@ export function arrange(song, ui, player) {
           '"><div class="label ' +
           (i === ui.i ? "selected" : "") +
           '">' +
-          btn("select:" + i, escape(tr.name)) +
+          (live
+            ? btn(
+                "launch:" + i,
+                (player.queued.has(i) ? "◷ " : live[i] >= 0 ? "■ " : "▶ ") +
+                  escape(tr.name),
+                false,
+                player.queued.has(i)
+                  ? "Cancel queued change"
+                  : live[i] >= 0
+                    ? "Stop this track next bar"
+                    : "Launch first populated cell",
+              )
+            : btn("select:" + i, escape(tr.name))) +
           (!live && song.tracks.length > 1
             ? '<button class="remove-track" aria-label="Remove ' +
               escape(tr.name) +
@@ -137,14 +163,24 @@ export function arrange(song, ui, player) {
           '"></div></div><div class="bars">' +
           clips
             .map((id, b) => {
-              const queued = live && player.queued.get(i) === id;
+              const stopping =
+                live && player.queued.get(i) === -1 && live[i] === id;
+              const queued = live && (player.queued.get(i) === id || stopping);
               return (
                 '<button data-act="clip:' +
                 i +
                 ":" +
                 b +
                 '" title="' +
-                (live ? "Launch or stop " : "Edit bar " + (b + 1) + " · ") +
+                (live
+                  ? (queued
+                      ? "Cancel queued change · "
+                      : live[i] === id
+                        ? "Stop next bar · "
+                        : "Launch · ") +
+                    escape(tr.name) +
+                    " · "
+                  : "Edit bar " + (b + 1) + " · ") +
                 (live && song.scenes
                   ? escape(song.scenes[b].name)
                   : letters[id] || "empty") +
@@ -158,10 +194,13 @@ export function arrange(song, ui, player) {
                 (!live && ui.i === i && b > ui.b && b < ui.b + ui.span
                   ? "in-range "
                   : "") +
+                (queued ? "pending " : "") +
                 (queued || (!live && ui.i === i && ui.b === b) ? "focus" : "") +
                 '">' +
                 (queued
-                  ? "…"
+                  ? stopping
+                    ? "■ Stop"
+                    : "▶ Next"
                   : live && tr.loops
                     ? phrase(
                         tr,

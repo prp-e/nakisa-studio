@@ -781,3 +781,50 @@ dialog p {
   color: white;
   background: #862e51;
 }
+
+.liveHeading {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  font-size: 11px;
+  color: #cbbfdc;
+  border-left: 1px solid #353043;
+}
+.bars .pending {
+  background: #ffcf80;
+  color: #301e13;
+  font-size: 11px;
+  outline-color: #fff0c1;
+}
+#liveBeat {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11px;
+  padding: 7px;
+}
+#liveBeat[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+#liveBeat i {
+  width: 7px;
+  height: 7px;
+  background: #645976;
+  border-radius: 50%;
+}
+#liveBeat[data-beat="0"] i:first-of-type,
+#liveBeat[data-beat="1"] i:nth-of-type(2),
+#liveBeat[data-beat="2"] i:nth-of-type(3),
+#liveBeat[data-beat="3"] i:nth-of-type(4) {
+  background: var(--mint);
+  box-shadow: 0 0 6px var(--mint);
+}
+#liveBeat i:first-of-type {
+  width: 9px;
+  height: 9px;
+}
+.label button[data-act^="launch:"] {
+  color: var(--track);
+}
