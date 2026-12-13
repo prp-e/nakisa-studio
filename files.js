@@ -40,8 +40,11 @@ export async function read(text, ctx) {
     if (
       !Array.isArray(tr.clips) ||
       tr.clips.length !== size ||
-      !tr.clips.every((x) => [-1, 0, 1, 2, 3].includes(x)) ||
-      tr.patterns.length !== 4
+      !Array.isArray(tr.patterns) ||
+      !between(tr.patterns.length, 4, 512) ||
+      !tr.clips.every(
+        (x) => Number.isInteger(x) && between(x, -1, tr.patterns.length - 1),
+      )
     )
       throw Error("Invalid clips");
     for (const notes of tr.patterns) {

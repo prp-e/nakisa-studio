@@ -316,7 +316,7 @@ async function action(str, e) {
       } else {
         const id = song.tracks[i].clips[b],
           same = ui.i === i && ui.b === b && ui.pat === id,
-          paint = ui.pat;
+          paint = ui.i === i ? ui.pat : 0;
         if (e.type === "contextmenu" || (id >= 0 && !same && ui.i !== i))
           select(i, b);
         else {

@@ -1,6 +1,8 @@
 import { bar, grids, drums, kits, events } from "./song.js";
 import { btn, options, escape } from "./rack.js";
-export const letters = "ABCD";
+export const letters = Array.from({ length: 512 }, (_, i) =>
+  i < 26 ? String.fromCharCode(65 + i) : "P" + (i + 1),
+);
 export const noteName = (p) =>
   "C C# D D# E F F# G G# A A# B".split(" ")[p % 12] + (Math.floor(p / 12) - 1);
 function thumbnail(tr, id) {
@@ -147,7 +149,7 @@ export function editor(song, ui) {
     );
   head +=
     '<select aria-label="Pattern" id="pattern">' +
-    options([...letters], letters[ui.pat]) +
+    options(letters.slice(0, tr.patterns.length), letters[ui.pat]) +
     "</select>" +
     btn("copy", "Copy") +
     btn("paste", "Paste") +
