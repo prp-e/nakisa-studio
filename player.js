@@ -23,7 +23,7 @@ export class Player {
   }
   async preview(track, p) {
     await this.init();
-    this.bus.update([track]);
+    if (!this.running) this.bus.update([track]);
     this.bus.note(track, { p, v: 0.76 }, this.ctx.currentTime, 0.45);
   }
   async play(song) {
