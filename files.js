@@ -42,7 +42,7 @@ export async function read(text, ctx) {
       !Array.isArray(tr.clips) ||
       tr.clips.length !== size ||
       !Array.isArray(tr.patterns) ||
-      !between(tr.patterns.length, 4, 512) ||
+      !between(tr.patterns.length, 4, 4096) ||
       !tr.clips.every(
         (x) => Number.isInteger(x) && between(x, -1, tr.patterns.length - 1),
       )
@@ -55,7 +55,7 @@ export async function read(text, ctx) {
         !notes.every(
           (n) =>
             between(n.t, 0, bar - 1) &&
-            between(n.d, 1, bar) &&
+            between(n.d, 1, bar * 16) &&
             between(n.v, 0, 1) &&
             Number.isInteger(n.p) &&
             between(n.p, 0, tr.kit != null ? 7 : 127),
