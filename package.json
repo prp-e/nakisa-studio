@@ -8,7 +8,9 @@
     "build": "vite build",
     "test": "node --test",
     "build:desktop": "vite build --base ./",
-    "desktop": "npm run build:desktop && electron ."
+    "desktop": "npm run build:desktop && electron .",
+    "package:mac": "npm run build:desktop && electron-builder --mac --arm64 --publish never",
+    "package:win": "npm run build:desktop && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.7.0",

@@ -1,0 +1,20 @@
+appId: io.github.prp-e.nakisa-studio
+productName: Nakisa Studio
+directories:
+  output: release
+files:
+  - dist/**/*
+  - desktop/main.cjs
+  - LICENSE
+artifactName: Nakisa-Studio-${version}-${os}-${arch}.${ext}
+mac:
+  target: dmg
+  identity: "-"
+  hardenedRuntime: false
+  extendInfo:
+    NSMicrophoneUsageDescription: Record audio into a track when you press Record in Nakisa Studio.
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
