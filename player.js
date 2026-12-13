@@ -61,7 +61,9 @@ export class Player {
         );
         this.next += tick * 4;
         this.pos += 4;
-        if (this.loop && this.pos % bar === 0) this.pos -= bar;
+        if (this.loop && !this.live && this.pos >= this.loopEnd)
+          this.pos = this.loopStart;
+        if (this.loop && this.live && this.pos % bar === 0) this.pos -= bar;
         this.pos %= bar * song.tracks[0].clips.length;
       }
     };

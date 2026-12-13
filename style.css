@@ -681,3 +681,59 @@ dialog p {
 #section {
   max-width: 145px;
 }
+
+.measure {
+  display: flex;
+  margin-left: 55px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #201b36;
+  color: #ebcbff;
+  font-size: 12px;
+}
+.measure span {
+  flex: 1;
+  padding: 3px 5px;
+  border-left: 1px solid #9777a2;
+}
+#notes:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    #c994ff77 0 1px,
+    transparent 1px var(--measure)
+  );
+}
+.keys {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #141325;
+}
+#notes .cursor {
+  pointer-events: none;
+}
+#editor .row select {
+  flex-shrink: 0;
+  max-width: 95px;
+}
+.bars .in-range {
+  box-shadow: inset 0 2px var(--track);
+}
+.note {
+  cursor: grab;
+}
+.note:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(30%, 9px);
+  height: 100%;
+  border-right: 2px solid #fff9;
+  cursor: ew-resize;
+}

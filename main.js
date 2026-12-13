@@ -1,3 +1,4 @@
+import { span, writable, assign, shapes } from "./roll.js";
 import { enterLive, livePattern, sectionAt } from "./scenes.js";
 import { bank, bar, demo, grids, kits, trackFor } from "./song.js";
 import { render } from "./engine.js";
@@ -19,13 +20,23 @@ const ui = {
   pat: 0,
   oct: 48,
   grid: "1/16",
+  span: 4,
+  shape: "Note",
+  live: false,
   v: 0.75,
   mix: false,
   capture: false,
 };
 const tr = () => song.tracks[ui.i],
   patch = () => tr().patch,
-  notes = () => tr().patterns[ui.pat];
+  notes = () =>
+    !player.live && tr().clips[ui.b] < 0 ? [] : tr().patterns[ui.pat];
+function target(b) {
+  if (player.live) return notes();
+  const ns = writable(song, tr(), b);
+  ui.pat = Math.max(0, tr().clips[ui.b]);
+  return ns;
+}
 let buffer,
   toast,
   recording,
@@ -62,7 +73,14 @@ function mark() {
 function restore(from, to) {
   if (!from.length) return tell("No more edits");
   to.push(snapshot());
+  const { i, b, oct } = ui;
   load(from.pop());
+  select(
+    Math.min(i, song.tracks.length - 1),
+    Math.min(b, song.tracks[0].clips.length - 1),
+  );
+  ui.oct = oct;
+  draw();
 }
 function load(s) {
   player.stop();
@@ -70,7 +88,7 @@ function load(s) {
   player.queued.clear();
   ui.capture = false;
   song = s;
-  select(0, 0);
+  select(s.scenes && s.tracks.length > 2 ? 2 : 0, 0);
   draw();
 }
 function select(i, b = ui.b) {
@@ -140,6 +158,9 @@ function roll() {
   replace("#editor", editor(song, ui));
 }
 function draw() {
+  ui.live = !!player.live;
+  player.loopStart = ui.b * bar;
+  player.loopEnd = (ui.b + span(tr(), ui)) * bar;
   $("#tempo").value = song.bpm;
   $("#title").value = song.name;
   $("#play").textContent = player.running ? "Ⅱ" : "▶";
@@ -252,7 +273,7 @@ async function action(str, e) {
     case "start":
     case "seek": {
       const playing = player.running;
-      if (song.scenes && !player.live) select(ui.i, i || 0);
+      if (!player.live) select(ui.i, i || 0);
       player.stop((i || 0) * bar);
       if (playing) await player.play(song);
       break;
@@ -337,21 +358,28 @@ async function action(str, e) {
         launch(i, player.live[i] === b ? -1 : b);
         if (!player.running) await player.play(song);
       } else {
-        const id = song.tracks[i].clips[b],
-          same = ui.i === i && ui.b === b && ui.pat === id,
-          paint = ui.i === i ? ui.pat : 0;
-        if (e.type === "contextmenu" || (id >= 0 && !same && ui.i !== i))
-          select(i, b);
-        else {
+        const paint = ui.pat;
+        if (e.shiftKey && ui.i === i) {
           mark();
-          select(i, b);
-          ui.pat = paint;
-          tr().clips[b] = same ? -1 : paint;
+          assign(song, tr(), b, paint);
         }
+        select(i, b);
+        ui.mix = false;
+        if (!player.running) player.pos = b * bar;
         if (player.loop) player.pos = b * bar;
       }
       break;
     }
+    case "prev":
+    case "next":
+      select(
+        ui.i,
+        Math.min(
+          tr().clips.length - 1,
+          Math.max(0, ui.b + (a === "prev" ? -1 : 1) * ui.span),
+        ),
+      );
+      break;
     case "mix":
       ui.mix = true;
       break;
@@ -369,11 +397,11 @@ async function action(str, e) {
       if (!buffer || buffer.some((n) => n.p < 8 != (tr().kit != null)))
         return tell("Copy a compatible pattern first");
       mark();
-      tr().patterns[ui.pat] = structuredClone(buffer);
+      target(ui.b).splice(0, Infinity, ...structuredClone(buffer));
       break;
     case "clear":
       mark();
-      notes().length = 0;
+      target(ui.b).length = 0;
       break;
     case "sound":
       mark();
@@ -525,6 +553,14 @@ document.onchange = async (e) => {
       el.value = "";
       return;
     }
+    if (el.id === "span") {
+      ui.span = parseInt(v);
+      return draw();
+    }
+    if (el.id === "shape") {
+      ui.shape = v;
+      return;
+    }
     if (el.id === "grid") {
       ui.grid = v;
       return roll();
@@ -538,8 +574,13 @@ document.onchange = async (e) => {
       return;
     }
     if (el.id === "pattern") {
-      ui.pat = letters.indexOf(v);
-      return roll();
+      const id = letters.indexOf(v);
+      if (!player.live) {
+        mark();
+        assign(song, tr(), ui.b, id);
+      }
+      ui.pat = Math.max(0, id);
+      return draw();
     }
     if (el.id === "kit") {
       mark();
@@ -600,10 +641,18 @@ document.oninput = (e) => {
 function cell(e) {
   const r = $("#notes").getBoundingClientRect(),
     kit = tr().kit != null;
-  const row = Math.floor(((e.clientY - r.top) / r.height) * (kit ? 8 : 24));
+  const count = kit ? 8 : 24;
+  const row = Math.min(
+    count - 1,
+    Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * count)),
+  );
+  const length = span(tr(), ui) * bar;
   return {
     p: kit ? row : ui.oct + 23 - row,
-    t: Math.max(0, Math.min(bar - 1, ((e.clientX - r.left) / r.width) * bar)),
+    t: Math.max(
+      0,
+      Math.min(length - 1, ((e.clientX - r.left) / r.width) * length),
+    ),
   };
 }
 document.onpointerdown = (e) => {
@@ -622,19 +671,43 @@ document.onpointerdown = (e) => {
   mark();
   const { p, t } = cell(e),
     step = grids[ui.grid];
-  const existing = notes()[el.dataset.note];
+  const b =
+    el.dataset.column == null ? ui.b + Math.floor(t / bar) : +el.dataset.column;
+  const ns = target(b),
+    existing = ns[el.dataset.note];
   if (existing && e.shiftKey) {
     existing.v = ui.v;
     roll();
     lanes();
     return;
   }
-  const n = existing || { t: Math.floor(t / step) * step, p, d: step, v: ui.v };
+  const start = Math.floor(t / step) * step;
+  const group = existing
+    ? [existing]
+    : (tr().kit != null ? [0] : shapes[ui.shape]).map((k) => ({
+        t: start % bar,
+        p: p + k,
+        d: step,
+        v: ui.v,
+      }));
   if (!existing) {
-    notes().push(n);
-    preview(p);
+    ns.push(...group);
+    group.forEach((n) => preview(n.p));
   }
-  edit = { n, existing, start: e.clientX, changed: false };
+  const r = el.getBoundingClientRect();
+  edit = {
+    group,
+    ns,
+    b,
+    existing,
+    start: e.clientX,
+    top: e.clientY,
+    changed: false,
+    move: existing && r.right - e.clientX > Math.min(10, r.width * 0.31),
+    p: group[0].p,
+    origin: (b - ui.b) * bar + group[0].t,
+    anchor: t,
+  };
   roll();
   lanes();
 };
@@ -646,15 +719,41 @@ document.onpointermove = (e) => {
     adjust(el);
     el.parentElement.querySelector("span").textContent = el.value;
   }
-  if (edit && Math.abs(e.clientX - edit.start) > 4) {
-    const step = grids[ui.grid];
-    edit.n.d = Math.min(
-      bar - edit.n.t,
-      Math.max(step, Math.ceil((cell(e).t - edit.n.t) / step) * step),
-    );
+  if (
+    edit &&
+    (Math.abs(e.clientX - edit.start) > 4 || Math.abs(e.clientY - edit.top) > 4)
+  ) {
+    const step = grids[ui.grid],
+      point = cell(e),
+      end = bar * span(tr(), ui);
+    if (edit.move) {
+      const n = edit.existing;
+      const tick = Math.max(
+        0,
+        Math.min(
+          end - step,
+          edit.origin + Math.round((point.t - edit.anchor) / step) * step,
+        ),
+      );
+      const b = ui.b + Math.floor(tick / bar);
+      if (b !== edit.b) {
+        edit.ns.splice(edit.ns.indexOf(n), 1);
+        edit.ns = target(b);
+        edit.ns.push(n);
+        edit.b = b;
+      }
+      n.t = tick % bar;
+      n.p = point.p;
+    } else {
+      const duration = Math.min(
+        end - edit.origin,
+        bar * 16,
+        Math.max(step, Math.ceil((point.t - edit.origin) / step) * step),
+      );
+      edit.group.forEach((n) => (n.d = duration));
+    }
     edit.changed = true;
     roll();
-    lanes();
   }
 };
 document.onpointerup = document.onpointercancel = () => {
@@ -665,7 +764,7 @@ document.onpointerup = document.onpointercancel = () => {
   }
   if (edit) {
     if (edit.existing && !edit.changed)
-      notes().splice(notes().indexOf(edit.n), 1);
+      edit.ns.splice(edit.ns.indexOf(edit.existing), 1);
     edit = null;
     roll();
     lanes();
@@ -719,7 +818,9 @@ function frame(ms) {
       (el.style.left =
         100 *
           (el.parentNode.id === "notes"
-            ? (player.pos % bar) / bar
+            ? ui.live
+              ? (player.pos % bar) / bar
+              : (player.pos - ui.b * bar) / (span(tr(), ui) * bar)
             : player.pos / bar / tr().clips.length) +
         "%"),
   );

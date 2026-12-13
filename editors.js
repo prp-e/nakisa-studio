@@ -1,6 +1,7 @@
+import { span, windowNotes, shapes, chordName } from "./roll.js";
 import { bar, grids, drums, kits, events } from "./song.js";
 import { btn, options, escape } from "./rack.js";
-export const letters = Array.from({ length: 512 }, (_, i) =>
+export const letters = Array.from({ length: 4096 }, (_, i) =>
   i < 26 ? String.fromCharCode(65 + i) : "P" + (i + 1),
 );
 export const noteName = (p) =>
@@ -31,8 +32,11 @@ function phrase(tr, scene, current) {
     "</span>"
   );
 }
-function thumbnail(tr, id) {
-  if (id < 0) return "";
+function thumbnail(tr, id, b) {
+  if (id < 0 && (tr.audio || b == null)) return "";
+  const held =
+    b == null || tr.audio ? [] : windowNotes(tr, b, 1).filter((n) => n.t < 0);
+  if (id < 0 && !held.length) return "";
   let lines = "";
   if (tr.audio) {
     const samples = tr.audio.getChannelData(0);
@@ -48,7 +52,7 @@ function thumbnail(tr, id) {
         '"/>';
     }
   } else
-    for (const n of events(tr, id)) {
+    for (const n of [...held, ...events(tr, id)]) {
       const h = tr.kit != null ? 4 + n.v * 22 : 2.5;
       const y = tr.kit != null ? 16 - h / 2 : 27 - (n.p % 24);
       lines +=
@@ -133,13 +137,16 @@ export function arrange(song, ui, player) {
                 ":" +
                 b +
                 '" title="' +
-                (live ? "Launch or stop " : "Paint or erase ") +
+                (live ? "Launch or stop " : "Edit bar " + (b + 1) + " · ") +
                 (live && song.scenes
                   ? escape(song.scenes[b].name)
                   : letters[id] || "empty") +
                 '" class="' +
                 (id >= 0 ? "clip " : "") +
                 (live && live[i] === id ? "current " : "") +
+                (!live && ui.i === i && b > ui.b && b < ui.b + ui.span
+                  ? "in-range "
+                  : "") +
                 (queued || (!live && ui.i === i && ui.b === b) ? "focus" : "") +
                 '">' +
                 (queued
@@ -152,7 +159,7 @@ export function arrange(song, ui, player) {
                           ? player.steps[i] % tr.loops[id].length
                           : -1,
                       )
-                    : thumbnail(tr, id)) +
+                    : thumbnail(tr, id, live ? null : b)) +
                 "</button>"
               );
             })
@@ -168,13 +175,27 @@ export function arrange(song, ui, player) {
 export function editor(song, ui) {
   const tr = song.tracks[ui.i],
     kit = tr.kit != null,
-    notes = tr.patterns[ui.pat],
+    countBars = span(tr, ui),
+    duration = countBars * bar,
+    notes = ui.live
+      ? tr.patterns[ui.pat].map((n, index) => ({ ...n, b: ui.b, index }))
+      : windowNotes(tr, ui.b, countBars),
     step = grids[ui.grid];
   let head =
     '<div class="row">' +
     btn("roll", kit ? "Drums" : "Piano Roll", !ui.mix) +
     btn("mix", "Mixer", ui.mix) +
-    btn("track", "Track");
+    btn("track", "Track") +
+    (!ui.mix && !ui.live && !tr.audio
+      ? btn("prev", "‹", false, "Previous bars") +
+        '<select id="span" aria-label="Bars in piano roll">' +
+        options(
+          [1, 2, 4, 8, 16].map((n) => n + " bar" + (n > 1 ? "s" : "")),
+          ui.span + " bar" + (ui.span > 1 ? "s" : ""),
+        ) +
+        "</select>" +
+        btn("next", "›", false, "Next bars")
+      : "");
   if (ui.mix)
     return (
       head +
@@ -205,7 +226,10 @@ export function editor(song, ui) {
     );
   head +=
     '<select aria-label="Pattern" id="pattern">' +
-    options(letters.slice(0, tr.patterns.length), letters[ui.pat]) +
+    options(
+      ["Empty", ...letters.slice(0, tr.patterns.length)],
+      !ui.live && tr.clips[ui.b] < 0 ? "Empty" : letters[ui.pat],
+    ) +
     "</select>" +
     btn("copy", "Copy") +
     btn("paste", "Paste") +
@@ -221,7 +245,13 @@ export function editor(song, ui) {
   head +=
     '<div class="row">Grid <select id="grid" aria-label="Grid">' +
     options(Object.keys(grids), ui.grid) +
-    '</select> Velocity <input aria-label="Note velocity" id="velocity" type="range" min=".05" max="1" step=".01" value="' +
+    "</select>" +
+    (kit
+      ? ""
+      : '<select id="shape" aria-label="Draw notes or chords">' +
+        options(Object.keys(shapes), ui.shape) +
+        "</select>") +
+    ' Velocity <input aria-label="Note velocity" id="velocity" type="range" min=".05" max="1" step=".01" value="' +
     ui.v +
     '">' +
     (kit
@@ -247,28 +277,44 @@ export function editor(song, ui) {
   });
   return (
     head +
-    '<div class="scroll"><div class="roll" style="height:' +
+    '<div class="scroll"><div class="rollWrap" style="min-width:' +
+    (55 + countBars * 116) +
+    'px"><div class="measure">' +
+    Array.from(
+      { length: countBars },
+      (_, i) =>
+        "<span>" +
+        (ui.live ? letters[ui.pat] : ui.b + i + 1) +
+        " " +
+        (kit ? "" : chordName(notes, i * bar)) +
+        "</span>",
+    ).join("") +
+    '</div><div class="roll" style="height:' +
     Math.max(145, count * 13) +
     "px;--track:" +
     tr.color +
     '"><div class="keys">' +
     keys.join("") +
     '</div><div id="notes" style="--step:' +
-    (step / bar) * 100 +
+    (step / duration) * 100 +
+    "%;--measure:" +
+    100 / countBars +
     "%;--pitch:" +
     100 / count +
     '%">' +
     notes
-      .map(({ t, p, d, v }, i) => {
+      .map(({ t, p, d, v, b, index }) => {
         const row = kit ? p : top - p;
         if (row < 0 || row >= count) return "";
         return (
           '<button class="note" title="Click to remove · Drag to resize · Shift-click for velocity" data-note="' +
-          i +
+          index +
+          '" data-column="' +
+          b +
           '" style="left:' +
-          (t / bar) * 100 +
+          (Math.max(0, t) / duration) * 100 +
           "%;width:" +
-          (Math.min(d, bar - t) / bar) * 100 +
+          ((Math.min(duration, t + d) - Math.max(0, t)) / duration) * 100 +
           "%;top:" +
           (row / count) * 100 +
           "%;height:" +
@@ -279,6 +325,6 @@ export function editor(song, ui) {
         );
       })
       .join("") +
-    '<i class="cursor"></i></div></div></div>'
+    '<i class="cursor"></i></div></div></div></div>'
   );
 }
