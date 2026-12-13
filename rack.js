@@ -1,3 +1,4 @@
+import { spaces, delays, divisions, delaySeconds } from "./effects.js";
 import { waves } from "./song.js";
 import { curve } from "./eclipse.js";
 export const escape = (s) =>
@@ -28,7 +29,7 @@ export const options = (values, current) =>
     .join("");
 export const angle = (v, min, max) =>
   (270 * (v - min)) / (max - min) - 135 + "deg";
-export function rack(tr) {
+export function rack(tr, bpm) {
   const p = tr.patch;
   function dial(k, label, min = 0, max = 1, step = 0.01, cls = "") {
     const v = p[k];
@@ -56,6 +57,15 @@ export function rack(tr) {
       '"></label>'
     );
   }
+  const select = (key, label, values, current) =>
+    '<select aria-label="' +
+    label +
+    '" data-effect="' +
+    key +
+    '">' +
+    options(values, current) +
+    "</select>";
+  const synced = p.sync && p.sync !== "Free";
   const knobs = (...ds) => '<div class="knobs">' + ds.join("") + "</div>";
   const box = (title, body) =>
     '<div class="module"><b>' + title + "</b>" + body + "</div>";
@@ -98,8 +108,8 @@ export function rack(tr) {
       dial("res", "Reso", 0, 18),
       dial("mix", "Blend"),
       dial("mod", "Depth"),
-      dial("echo", "Echo"),
-      dial("space", "Space"),
+      dial("echo", "Delay"),
+      dial("space", "Reverb"),
     ) +
     "</div></div>" +
     '<div class="pair">' +
@@ -128,19 +138,31 @@ export function rack(tr) {
     box("Distortion", knobs(dial("drive", "Drive"), dial("fuzz", "Fuzz"))) +
     box(
       "Delay",
-      knobs(
-        dial("time", "Time", 0.01, 1),
-        dial("feedback", "Feed", 0, 0.78),
-        dial("echo", "Send"),
-      ),
+      select("delayType", "Delay type", delays, p.delayType || "Digital") +
+        select(
+          "sync",
+          "Delay sync",
+          ["Free", ...Object.keys(divisions).map((d) => "Sync " + d)],
+          synced ? "Sync " + p.sync : "Free",
+        ) +
+        knobs(
+          synced
+            ? "<small>" +
+                Math.round(delaySeconds(p, bpm) * 1000) +
+                " ms</small>"
+            : dial("time", "Time", 0.01, 1),
+          dial("feedback", "Feed", 0, 0.78),
+          dial("echo", "Mix"),
+        ),
     ) +
     box(
       "Reverb",
-      knobs(
-        dial("pre", "Pre", 0, 0.3),
-        dial("tone", "Tone", 200, 12000, 1),
-        dial("space", "Hall"),
-      ),
+      select("reverbType", "Reverb type", spaces, p.reverbType || "Hall") +
+        knobs(
+          dial("pre", "Pre", 0, 0.3),
+          dial("tone", "Tone", 200, 12000, 1),
+          dial("space", "Wet/Dry"),
+        ),
     ) +
     "</div>"
   );

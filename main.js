@@ -168,7 +168,7 @@ function draw() {
   library();
   lanes();
   roll();
-  $("#rack").innerHTML = rack(tr());
+  $("#rack").innerHTML = rack(tr(), song.bpm);
   player.bus?.update(song.tracks, song.bpm);
 }
 function preview(p = tr().kit != null ? 0 : (notes()[0]?.p ?? 60)) {
@@ -593,6 +593,12 @@ document.onchange = async (e) => {
     } else if (el.id === "tempo") {
       mark();
       song.bpm = Math.max(45, Math.min(220, +v));
+    } else if (el.dataset.effect) {
+      mark();
+      patch()[el.dataset.effect] = v.replace(/^Sync /, "");
+      draw();
+      if (!player.running) preview();
+      return;
     } else if (el.dataset.wave) {
       mark();
       patch()[el.dataset.wave] = v;
@@ -717,7 +723,12 @@ document.onpointermove = (e) => {
     el.value =
       v + ((y - e.clientY) * (el.max - el.min)) / (e.shiftKey ? 1200 : 145);
     adjust(el);
-    el.parentElement.querySelector("span").textContent = el.value;
+    el.parentElement.querySelector("span").textContent = [
+      "space",
+      "echo",
+    ].includes(el.dataset.param)
+      ? Math.round(el.value * 100) + "%"
+      : el.value;
   }
   if (
     edit &&
@@ -759,7 +770,7 @@ document.onpointermove = (e) => {
 document.onpointerup = document.onpointercancel = () => {
   if (drag) {
     drag = null;
-    $("#rack").innerHTML = rack(tr());
+    $("#rack").innerHTML = rack(tr(), song.bpm);
     if (!player.running) preview();
   }
   if (edit) {
