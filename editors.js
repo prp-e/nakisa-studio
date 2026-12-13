@@ -1,0 +1,224 @@
+import { bar, grids, drums, kits, events } from "./song.js";
+import { btn, options, escape } from "./rack.js";
+export const letters = "ABCD";
+export const noteName = (p) =>
+  "C C# D D# E F F# G G# A A# B".split(" ")[p % 12] + (Math.floor(p / 12) - 1);
+function thumbnail(tr, id) {
+  if (id < 0) return "";
+  let lines = "";
+  if (tr.audio) {
+    const samples = tr.audio.getChannelData(0);
+    for (let x = 0; x < 64; x++) {
+      const a = Math.abs(samples[Math.floor((x * samples.length) / 64)]) * 24;
+      lines +=
+        '<rect x="' +
+        x * 3 +
+        '" y="' +
+        (16 - a) +
+        '" width="2" height="' +
+        (1 + 2 * a) +
+        '"/>';
+    }
+  } else
+    for (const n of events(tr, id)) {
+      const h = tr.kit != null ? 4 + n.v * 22 : 2.5;
+      const y = tr.kit != null ? 16 - h / 2 : 27 - (n.p % 24);
+      lines +=
+        '<rect x="' +
+        n.t +
+        '" y="' +
+        y +
+        '" width="' +
+        Math.max(3, n.d - 2) +
+        '" height="' +
+        h +
+        '"/>';
+    }
+  return (
+    '<svg viewBox="0 0 192 32" fill="currentColor" preserveAspectRatio="none">' +
+    lines +
+    "</svg>"
+  );
+}
+export function arrange(song, ui, player) {
+  const live = player.live;
+  const length = live ? 4 : song.tracks[0].clips.length;
+  return (
+    '<div class="row">' +
+    btn("arrange", "Arrange", !live) +
+    btn("live", "Live Loops", !!live) +
+    (live
+      ? btn("capture", ui.capture ? "Capturing" : "Capture", ui.capture)
+      : btn("more", "+ 4 bars")) +
+    btn("help", "?") +
+    '</div><div class="scroll"><div class="ruler">' +
+    Array.from({ length }, (_, i) =>
+      btn((live ? "scene:" : "seek:") + i, live ? "▶ " + letters[i] : i + 1),
+    ).join("") +
+    "</div>" +
+    song.tracks
+      .map((tr, i) => {
+        const clips = live ? [0, 1, 2, 3] : tr.clips;
+        return (
+          '<div class="lane" style="--track:' +
+          tr.color +
+          '"><div class="label ' +
+          (i === ui.i ? "selected" : "") +
+          '">' +
+          btn("select:" + i, escape(tr.name)) +
+          "<div>" +
+          btn("mute:" + i, "M", tr.mute, "Mute") +
+          btn("solo:" + i, "S", tr.solo, "Solo") +
+          '<input type="range" min="0" max="1" step=".01" aria-label="Volume ' +
+          i +
+          '" data-vol="' +
+          i +
+          '" value="' +
+          tr.volume +
+          '"></div></div><div class="bars">' +
+          clips
+            .map((id, b) => {
+              const queued = live && player.queued.get(i) === id;
+              return (
+                '<button data-act="clip:' +
+                i +
+                ":" +
+                b +
+                '" title="' +
+                (live ? "Launch or stop " : "Paint or erase ") +
+                (letters[id] || "empty") +
+                '" class="' +
+                (id >= 0 ? "clip " : "") +
+                (live && live[i] === id ? "current " : "") +
+                (queued || (!live && ui.i === i && ui.b === b) ? "focus" : "") +
+                '">' +
+                (queued ? "…" : thumbnail(tr, id)) +
+                "</button>"
+              );
+            })
+            .join("") +
+          (live ? "" : '<i class="cursor"></i>') +
+          "</div></div>"
+        );
+      })
+      .join("") +
+    "</div>"
+  );
+}
+export function editor(song, ui) {
+  const tr = song.tracks[ui.i],
+    kit = tr.kit != null,
+    notes = tr.patterns[ui.pat],
+    step = grids[ui.grid];
+  let head =
+    '<div class="row">' +
+    btn("roll", kit ? "Drums" : "Piano Roll", !ui.mix) +
+    btn("mix", "Mixer", ui.mix) +
+    btn("track", "Track");
+  if (ui.mix)
+    return (
+      head +
+      '</div><div class="scroll"><div class="strip">Track <span>Volume</span><span>Pan</span></div>' +
+      song.tracks
+        .map(
+          (t, i) =>
+            '<div class="strip" style="--track:' +
+            t.color +
+            '">' +
+            btn("select:" + i, escape(t.name)) +
+            '<input type="range" aria-label="Level ' +
+            i +
+            '" data-vol="' +
+            i +
+            '" value="' +
+            t.volume +
+            '" min="0" max="1" step=".01"><input type="range" aria-label="Pan ' +
+            i +
+            '" data-pan="' +
+            i +
+            '" value="' +
+            t.pan +
+            '" min="-1" max="1" step=".01"></div>',
+        )
+        .join("") +
+      "</div>"
+    );
+  head +=
+    '<select aria-label="Pattern" id="pattern">' +
+    options([...letters], letters[ui.pat]) +
+    "</select>" +
+    btn("copy", "Copy") +
+    btn("paste", "Paste") +
+    btn("clear", "Clear") +
+    "</div>";
+  if (tr.audio)
+    return (
+      head +
+      '<div class="row">Recorded audio · ' +
+      tr.audio.duration.toFixed(2) +
+      " seconds · One bar per trigger</div>"
+    );
+  head +=
+    '<div class="row">Grid <select id="grid" aria-label="Grid">' +
+    options(Object.keys(grids), ui.grid) +
+    '</select> Velocity <input aria-label="Note velocity" id="velocity" type="range" min=".05" max="1" step=".01" value="' +
+    ui.v +
+    '">' +
+    (kit
+      ? '<select id="kit" aria-label="Drum kit">' +
+        options(kits, kits[tr.kit]) +
+        "</select>"
+      : btn("lower", "− Oct") + btn("higher", "+ Oct")) +
+    "</div>";
+  const count = kit ? 8 : 24,
+    top = kit ? 0 : ui.oct + 23;
+  const keys = Array.from({ length: count }, (_, i) => {
+    const p = kit ? i : top - i,
+      name = kit ? drums[p] : noteName(p);
+    return (
+      '<button data-act="key:' +
+      p +
+      '" class="' +
+      (name.includes("#") ? "sharp" : "") +
+      '">' +
+      name +
+      "</button>"
+    );
+  });
+  return (
+    head +
+    '<div class="scroll"><div class="roll" style="height:' +
+    Math.max(145, count * 13) +
+    "px;--track:" +
+    tr.color +
+    '"><div class="keys">' +
+    keys.join("") +
+    '</div><div id="notes" style="--step:' +
+    (step / bar) * 100 +
+    "%;--pitch:" +
+    100 / count +
+    '%">' +
+    notes
+      .map(({ t, p, d, v }, i) => {
+        const row = kit ? p : top - p;
+        if (row < 0 || row >= count) return "";
+        return (
+          '<button class="note" title="Click to remove · Drag to resize · Shift-click for velocity" data-note="' +
+          i +
+          '" style="left:' +
+          (t / bar) * 100 +
+          "%;width:" +
+          (Math.min(d, bar - t) / bar) * 100 +
+          "%;top:" +
+          (row / count) * 100 +
+          "%;height:" +
+          100 / count +
+          "%;opacity:" +
+          (0.35 + 0.65 * v) +
+          '"></button>'
+        );
+      })
+      .join("") +
+    '<i class="cursor"></i></div></div></div>'
+  );
+}
