@@ -71,5 +71,5 @@ jobs:
           cd installers
           sha256sum *.exe *.dmg > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Nakisa Studio $GITHUB_REF_NAME" \
-            --notes "Offline desktop edition with Sound Lotus artwork, Live Loops and WAV, MP3 and OGG export. Windows x64 users can run the EXE installer. On Apple Silicon, open the DMG and drag Nakisa Studio into Applications. Windows is unsigned and macOS is ad-hoc signed without notarization. Your operating system may warn or block opening the app. Browser presets stay in the browser. Transfer projects using .nakisa files." \
+            --notes "Right-click a timeline bar to copy or paste it. Arrange shares the clipboard with the editor buttons and supports undo and redo. Paste between synth tracks, between drum tracks, or within a recording. Windows x64 users can run the EXE installer. On Apple Silicon, open the DMG and drag Nakisa Studio into Applications. Windows is unsigned and macOS is ad-hoc signed without notarization. Your operating system may warn or block opening the app. Browser presets stay in the browser. Transfer projects using .nakisa files." \
             *.exe *.dmg SHA256SUMS.txt
