@@ -169,7 +169,7 @@ function draw() {
   lanes();
   roll();
   $("#rack").innerHTML = rack(tr());
-  player.bus?.update(song.tracks);
+  player.bus?.update(song.tracks, song.bpm);
 }
 function preview(p = tr().kit != null ? 0 : (notes()[0]?.p ?? 60)) {
   lastPreview = performance.now();
@@ -630,7 +630,7 @@ function adjust(el) {
         (other) => (other.value = el.value),
       );
   } else return;
-  player.bus?.update(song.tracks);
+  player.bus?.update(song.tracks, song.bpm);
 }
 document.oninput = (e) => {
   const el = e.target;

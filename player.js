@@ -34,7 +34,7 @@ export class Player {
     await this.init();
     this.running = true;
     this.next = this.ctx.currentTime + 0.04;
-    this.bus.update(song.tracks);
+    this.bus.update(song.tracks, song.bpm);
     clearInterval(this.timer);
     let chase = true;
     const pump = () => {

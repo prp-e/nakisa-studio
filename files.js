@@ -1,3 +1,4 @@
+import { spaces, delays, divisions } from "./effects.js";
 import { checkScenes } from "./scenes.js";
 import { bank, waves, bar } from "./song.js";
 export function download(data, name) {
@@ -64,6 +65,12 @@ export async function read(text, ctx) {
         throw Error("Invalid notes");
     }
     const p = tr.patch;
+    if (
+      !spaces.includes(p.reverbType ?? "Hall") ||
+      !delays.includes(p.delayType ?? "Digital") ||
+      !["Free", ...Object.keys(divisions)].includes(p.sync ?? "Free")
+    )
+      throw Error("Invalid effect setting");
     if (
       !waves.includes(p.a) ||
       !waves.includes(p.b) ||

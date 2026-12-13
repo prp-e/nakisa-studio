@@ -1,3 +1,4 @@
+import { balance, delayLine, reverb } from "./effects.js";
 import { hit } from "./drums.js";
 import { bar, events, waves } from "./song.js";
 function noise(c, d) {
@@ -15,9 +16,8 @@ export function mixer(c, analyser) {
   master.ratio.value = 8;
   master.connect(c.destination);
   if (analyser) master.connect(analyser);
-  const hall = c.createConvolver();
-  hall.buffer = noise(c, 2.7);
-  hall.connect(master);
+  const rooms = new Map();
+  let tempo = 110;
 
   const hiss = noise(c, 2),
     channels = new Map();
@@ -28,26 +28,20 @@ export function mixer(c, analyser) {
       pan = c.createStereoPanner(),
       gain = c.createGain(),
       send = c.createGain(),
-      delay = c.createGain(),
+      afterDelay = c.createGain(),
+      dry = c.createGain(),
       shaper = c.createWaveShaper(),
       lfo = c.createOscillator(),
       depth = c.createGain();
     lfo.connect(depth).connect(filter.frequency);
     lfo.start();
-    input
-      .connect(filter)
-      .connect(shaper)
-      .connect(pan)
-      .connect(gain)
-      .connect(master);
-    const echo = c.createDelay(2),
-      feedback = c.createGain(),
-      pre = c.createDelay(),
+    input.connect(filter).connect(shaper).connect(pan).connect(gain);
+    const echo = delayLine(c, gain, afterDelay);
+    const pre = c.createDelay(),
       tone = c.createBiquadFilter();
-    echo.connect(feedback).connect(echo);
-    echo.connect(master);
-    gain.connect(send).connect(pre).connect(tone).connect(hall);
-    gain.connect(delay).connect(echo);
+    afterDelay.connect(dry).connect(master);
+    afterDelay.connect(pre).connect(tone).connect(send);
+    let room;
     let last,
       fresh = true;
     function update(solo = false) {
@@ -59,10 +53,17 @@ export function mixer(c, analyser) {
       }
       set(gain.gain, track.mute || (solo && !track.solo) ? 0 : track.volume);
       set(pan.pan, track.pan);
-      set(send.gain, p.space);
-      set(delay.gain, p.echo);
-      set(echo.delayTime, p.time ?? 0.36);
-      set(feedback.gain, Math.min(0.78, p.feedback ?? 0.36));
+      const type = p.reverbType ?? "Hall";
+      if (room !== type) {
+        if (!rooms.has(type)) rooms.set(type, reverb(c, type, master));
+        send.disconnect();
+        send.connect(rooms.get(type));
+        room = type;
+      }
+      const [direct, wet] = balance(p.space);
+      set(dry.gain, direct);
+      set(send.gain, wet);
+      echo.update(p, tempo, set);
       set(pre.delayTime, p.pre ?? 0.02);
       set(tone.frequency, p.tone ?? 7200);
       set(filter.frequency, raw ? 20000 : p.cutoff);
@@ -83,7 +84,7 @@ export function mixer(c, analyser) {
       }
       fresh = false;
     }
-    const bus = { input, update, lfo, feedback };
+    const bus = { input, update, lfo, feedback: echo.feedback };
     channels.set(track, bus);
     return bus;
   }
@@ -149,7 +150,8 @@ export function mixer(c, analyser) {
     voice("sine", hz / 2, p.sub);
     voice("noise", hz, p.noise);
   }
-  function update(tracks) {
+  function update(tracks, bpm = tempo) {
+    tempo = bpm;
     const solo = tracks.some((t) => t.solo);
     for (const tr of tracks) channel(tr).update(solo);
   }
@@ -203,7 +205,7 @@ export async function render(song) {
     44100,
   );
   const bus = mixer(c);
-  bus.update(song.tracks);
+  bus.update(song.tracks, song.bpm);
   // Keep the entire effects graph running, but avoid processing thousands
   // of silent future voices in every audio quantum of a long arrangement.
   const length = song.tracks[0].clips.length;
