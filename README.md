@@ -6,7 +6,11 @@ A browser-based digital audio workstation for psybient, psychill and trance. The
 
 Warm keys play **Am – Em – C – Fmaj7**, one chord per bar. A kick on every beat, a soft backbeat and quiet offbeat hats support a single swung melody. The eight 16-bar scenes vary the lead through short calls, rests, a higher solo and a quiet return.
 
-In **Live Loops**, **Follow** plays the scenes in order. Click a scene name to cycle the whole section or a cell to repeat just one instrument. Changes take effect at the next bar during playback. Click **Follow** to rejoin the song at the current position. Live cells and arrangement clips share editable note patterns. Capture replaces the arrangement's pattern choices without changing the saved scene sequences.
+## Live Loops
+
+Open **Live Loops** to stop the arrangement and start with every track silent. Click ▶ beside a track to launch its first populated cell, or click a specific cell. The first launch starts immediately. While the clock runs, each track starts, switches cells or stops on beat one of the next bar. Other tracks keep their place. Click a playing cell to queue a stop, or click a pending cell again to cancel the change.
+
+The four dots show the beat. Enable **Click** for an audible metronome. Pause keeps your selection. Stop clears all pads. To launch a whole column, enable **Scenes**. **Follow** rejoins the song at the current position. Live cells and arrangement clips share editable note patterns.
 
 ## Run locally
 
@@ -18,7 +22,7 @@ Use Node.js 24 and npm. From the project folder run `npm ci`, then `npm run dev`
 2. Pick a sound in Library. Drag a synth dial vertically and hold Shift for fine adjustment. **Save** on the instrument stores a preset in this browser. Saving under an existing custom name replaces that preset.
 3. Click the timeline bar where you want to start. Choose 1, 2, 4, 8 or 16 bars in **Piano Roll**. For the Silk Road opening, set Grid to **1/1**, choose **Minor** and click A3 in bar 1 and E3 in bar 2. Choose **Major** for C4 in bar 3 and **Maj7** for F3 in bar 4. Switch back to **Note** for melodies.
 4. Drag notes to move them, drag the right edge to resize, click to delete, or Shift-click to set velocity. The loop button repeats the visible span. Copy, Paste and Clear act on notes starting in the selected bar. Shift-click another bar on that track to reuse the starting pattern. Editing an arrangement bar automatically separates it from other repeats. Use **Empty** in the pattern menu to remove a clip. Click **×** beside a track name in Arrange to remove the entire track and its live cells. Undo restores them. Keep at least one track in the project.
-5. In **Live Loops**, launch a cell or a scene. Changes during playback are queued for the next bar. **Capture** overwrites arrangement bars with the playing cells, including on wraparound. Switch back to **Arrange** to end capture.
+5. In **Live Loops**, launch individual cells. Enable **Scenes** to launch a whole column. **Capture** overwrites arrangement bars with the playing cells, including on wraparound. Switch back to **Arrange** to end capture.
 6. Use **File → Save project** to download a portable `.nakisa` file with the tracks, patches and imported audio. Reopen it with **File → Open project**. Save before closing or refreshing. **Export** downloads the arrangement in 44.1 kHz stereo WAV (16-bit PCM), MP3 or Ogg Vorbis with a six-second effects tail.
 
 ## Delay and reverb
