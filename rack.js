@@ -126,8 +126,22 @@ export function rack(tr) {
     "</div>" +
     '<div class="trio">' +
     box("Distortion", knobs(dial("drive", "Drive"), dial("fuzz", "Fuzz"))) +
-    box("Delay", knobs(dial("echo", "Send"))) +
-    box("Reverb", knobs(dial("space", "Hall"))) +
+    box(
+      "Delay",
+      knobs(
+        dial("time", "Time", 0.01, 1),
+        dial("feedback", "Feed", 0, 0.78),
+        dial("echo", "Send"),
+      ),
+    ) +
+    box(
+      "Reverb",
+      knobs(
+        dial("pre", "Pre", 0, 0.3),
+        dial("tone", "Tone", 200, 12000, 1),
+        dial("space", "Hall"),
+      ),
+    ) +
     "</div>"
   );
 }

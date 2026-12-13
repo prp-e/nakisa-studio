@@ -18,12 +18,7 @@ export function mixer(c, analyser) {
   const hall = c.createConvolver();
   hall.buffer = noise(c, 2.7);
   hall.connect(master);
-  const echo = c.createDelay(),
-    feedback = c.createGain();
-  echo.delayTime.value = 0.36;
-  feedback.gain.value = 0.36;
-  echo.connect(feedback).connect(echo);
-  echo.connect(master);
+
   const hiss = noise(c, 2),
     channels = new Map();
   function channel(track) {
@@ -45,19 +40,31 @@ export function mixer(c, analyser) {
       .connect(pan)
       .connect(gain)
       .connect(master);
-    gain.connect(send).connect(hall);
+    const echo = c.createDelay(2),
+      feedback = c.createGain(),
+      pre = c.createDelay(),
+      tone = c.createBiquadFilter();
+    echo.connect(feedback).connect(echo);
+    echo.connect(master);
+    gain.connect(send).connect(pre).connect(tone).connect(hall);
     gain.connect(delay).connect(echo);
-    let last;
+    let last,
+      fresh = true;
     function update(solo = false) {
       const p = track.patch,
         raw = track.kit != null || track.audio;
       function set(param, value) {
-        param.setTargetAtTime(value, c.currentTime, 0.009);
+        if (fresh) param.value = value;
+        else param.setTargetAtTime(value, c.currentTime, 0.009);
       }
       set(gain.gain, track.mute || (solo && !track.solo) ? 0 : track.volume);
       set(pan.pan, track.pan);
       set(send.gain, p.space);
       set(delay.gain, p.echo);
+      set(echo.delayTime, p.time ?? 0.36);
+      set(feedback.gain, Math.min(0.78, p.feedback ?? 0.36));
+      set(pre.delayTime, p.pre ?? 0.02);
+      set(tone.frequency, p.tone ?? 7200);
       set(filter.frequency, raw ? 20000 : p.cutoff);
       set(filter.Q, raw ? 0 : p.res);
       set(lfo.frequency, p.rate);
@@ -74,9 +81,9 @@ export function mixer(c, analyser) {
         });
         last = key;
       }
+      fresh = false;
     }
-    update();
-    const bus = { input, update, lfo };
+    const bus = { input, update, lfo, feedback };
     channels.set(track, bus);
     return bus;
   }
@@ -143,7 +150,8 @@ export function mixer(c, analyser) {
     voice("noise", hz, p.noise);
   }
   function update(tracks) {
-    for (const tr of tracks) channel(tr).update(tracks.some((t) => t.solo));
+    const solo = tracks.some((t) => t.solo);
+    for (const tr of tracks) channel(tr).update(solo);
   }
   function schedule(track, index, from, until, start, tick, column) {
     if (index < 0) return;
@@ -165,8 +173,10 @@ export function mixer(c, analyser) {
   }
   function dispose() {
     master.disconnect();
-    channels.forEach((b) => b.lfo.stop());
-    feedback.disconnect();
+    channels.forEach((b) => {
+      b.lfo.stop();
+      b.feedback.disconnect();
+    });
   }
   return { update, note, schedule, dispose };
 }

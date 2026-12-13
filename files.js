@@ -73,7 +73,7 @@ export async function read(text, ctx) {
         !between(
           p[key],
           key === "interval" ? -24 : 0,
-          key === "cutoff"
+          ["cutoff", "tone"].includes(key)
             ? 12000
             : key === "detune" || key === "speed"
               ? 50
