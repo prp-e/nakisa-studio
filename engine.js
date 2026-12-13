@@ -87,7 +87,7 @@ export function mixer(c, analyser) {
       const source = c.createBufferSource();
       source.buffer = track.audio;
       source.connect(to);
-      source.start(time, 0, seconds);
+      source.start(time, n.offset || 0, seconds);
       return;
     }
     if (track.kit != null) return hit(c, to, track.kit, n.p, time, n.v);
@@ -145,8 +145,20 @@ export function mixer(c, analyser) {
   function update(tracks) {
     for (const tr of tracks) channel(tr).update(tracks.some((t) => t.solo));
   }
-  function schedule(track, index, from, until, start, tick) {
+  function schedule(track, index, from, until, start, tick, column) {
     if (index < 0) return;
+    if (track.audio) {
+      if (from !== 0) return;
+      let bars = 0;
+      if (column != null)
+        while (column > bars && track.clips[column - bars - 1] === index)
+          bars++;
+      const seconds = bar * tick;
+      const offset =
+        (bars % Math.ceil(track.audio.duration / seconds)) * seconds;
+      note(track, { offset }, start, seconds);
+      return;
+    }
     for (const n of events(track, index))
       if (n.t >= from && n.t < until)
         note(track, n, start + (n.t - from) * tick, n.d * tick);
@@ -169,7 +181,7 @@ export async function render(song) {
   bus.update(song.tracks);
   for (const tr of song.tracks)
     tr.clips.forEach((v, i) =>
-      bus.schedule(tr, v, 0, bar, i * bar * tick, tick),
+      bus.schedule(tr, v, 0, bar, i * bar * tick, tick, i),
     );
   return c.startRendering();
 }

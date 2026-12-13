@@ -52,6 +52,7 @@ export class Player {
             from + 4,
             this.next,
             tick,
+            this.live ? null : b,
           ),
         );
         this.next += tick * 4;

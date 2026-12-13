@@ -437,9 +437,15 @@ async function audio(blob, name) {
     reader.onerror = fail;
     reader.readAsDataURL(blob);
   });
+  const length = Math.ceil((decoded.duration * song.bpm) / 240),
+    end = ui.b + length;
+  if (end > 512) throw Error("Recording exceeds the 512-bar arrangement");
   mark();
+  for (const track of song.tracks)
+    while (track.clips.length < end) track.clips.push(-1);
   add();
   const t = tr();
+  t.clips.fill(0, ui.b, end);
   t.name = name;
   t.source = source;
   t.audio = decoded;
@@ -447,7 +453,7 @@ async function audio(blob, name) {
   t.patch.echo = 0;
   t.patterns[0] = [{ t: 0, p: 60, d: bar, v: 1 }];
   draw();
-  tell("Audio loaded. Pattern A plays the first bar.");
+  tell("Audio loaded · " + length + " bars in the arrangement.");
 }
 async function record() {
   if (recording) {

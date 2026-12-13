@@ -156,7 +156,7 @@ export function editor(song, ui) {
       head +
       '<div class="row">Recorded audio · ' +
       tr.audio.duration.toFixed(2) +
-      " seconds · One bar per trigger</div>"
+      " seconds · Adjacent bars play continuously</div>"
     );
   head +=
     '<div class="row">Grid <select id="grid" aria-label="Grid">' +
