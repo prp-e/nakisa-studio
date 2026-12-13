@@ -25,6 +25,24 @@ try {
     document.querySelector("#title")?.value.includes("Silk Road"),
   );
   assert.equal(await page.evaluate(() => typeof window.require), "undefined");
+  const barCell = (i, b) =>
+    page.locator('[data-act="clip:' + i + ":" + b + '"]');
+  const menu = async (i, b) => barCell(i, b).click({ button: "right" });
+  const original = await barCell(2, 1).innerHTML();
+  await menu(2, 0);
+  assert.ok(await page.locator("#paste-bar").isDisabled());
+  await page.locator("#copy-bar").click();
+  await menu(0, 1);
+  assert.ok(await page.locator("#paste-bar").isDisabled());
+  await page.keyboard.press("Escape");
+  await menu(2, 1);
+  await page.locator("#paste-bar").click();
+  const pasted = await barCell(2, 1).innerHTML();
+  assert.notEqual(pasted, original);
+  await click("undo");
+  assert.equal(await barCell(2, 1).innerHTML(), original);
+  await click("redo");
+  assert.equal(await barCell(2, 1).innerHTML(), pasted);
   await click("live");
   await click("launch:0");
   await page.waitForFunction(
