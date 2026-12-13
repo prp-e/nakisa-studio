@@ -84,7 +84,7 @@ export function mixer(c, analyser) {
       }
       fresh = false;
     }
-    const bus = { input, update, lfo, echo };
+    const bus = { input, filter, update, lfo, echo };
     channels.set(track, bus);
     return bus;
   }
@@ -195,7 +195,15 @@ export function mixer(c, analyser) {
       b.echo.dispose();
     });
   }
-  return { update, note, schedule, dispose };
+  function release(track, time) {
+    // End the previous pad's voices without cutting off its delay or reverb.
+    const bus = channel(track);
+    bus.input.gain.setValueAtTime(1, time);
+    bus.input.gain.linearRampToValueAtTime(0, time + 0.005);
+    bus.input = c.createGain();
+    bus.input.connect(bus.filter);
+  }
+  return { update, note, schedule, dispose, release };
 }
 export async function render(song) {
   const tick = 60 / song.bpm / 48;

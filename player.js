@@ -4,6 +4,27 @@ import { advanceLive, livePattern } from "./scenes.js";
 import { bar } from "./song.js";
 export class Player {
   pos = 0;
+  metronome = false;
+  beatAt = 0;
+  generation = 0;
+  starting = false;
+  click(time, downbeat) {
+    const c = this.ctx,
+      osc = c.createOscillator(),
+      gain = c.createGain();
+    osc.frequency.value = downbeat ? 1320 : 880;
+    gain.gain.setValueAtTime(0.085, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+    osc.connect(gain).connect(c.destination);
+    osc.start(time);
+    osc.stop(time + 0.05);
+  }
+  get beat() {
+    if (!this.running || !this.ctx) return -1;
+    return this.ctx.currentTime < this.beatAt
+      ? (this.beatIndex + 3) % 4
+      : this.beatIndex;
+  }
   running = false;
   loop = false;
   live = null;
@@ -31,7 +52,15 @@ export class Player {
     this.bus.note(track, { p, v: 0.76 }, this.ctx.currentTime, 0.45);
   }
   async play(song) {
-    await this.init();
+    if (this.starting) return;
+    const token = ++this.generation;
+    this.starting = true;
+    try {
+      await this.init();
+    } finally {
+      if (token === this.generation) this.starting = false;
+    }
+    if (token !== this.generation) return;
     this.running = true;
     this.next = this.ctx.currentTime + 0.04;
     this.bus.update(song.tracks, song.bpm);
@@ -52,11 +81,27 @@ export class Player {
         }
         const from = this.pos % bar,
           b = Math.floor(this.pos / bar);
+        // Leave the launch window open until the last scheduler pass before beat one.
+        if (
+          !from &&
+          this.live &&
+          !chase &&
+          this.next - this.ctx.currentTime > 0.032
+        )
+          break;
+        if (this.live && from % 48 === 0) {
+          this.beatAt = this.next;
+          this.beatIndex = from / 48;
+          if (this.metronome) this.click(this.next, !from);
+        }
         if (!from && this.live) {
+          for (const [i] of this.queued)
+            if (this.live[i] >= 0) this.bus.release(song.tracks[i], this.next);
           advanceLive(song, this, b);
           this.onBar?.(b);
         }
         song.tracks.forEach((tr, i) => {
+          if (this.live && this.live[i] < 0) return;
           const sequence = this.live ? tr.loops?.[this.live[i]] : tr.clips;
           const column = this.live
             ? sequence
@@ -118,6 +163,8 @@ export class Player {
     this.timer = setInterval(pump, 20);
   }
   stop(pos = 0) {
+    this.generation++;
+    this.starting = false;
     this.running = false;
     clearInterval(this.timer);
     this.pos = pos;
