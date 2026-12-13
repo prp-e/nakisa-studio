@@ -40,10 +40,12 @@ test("a queued cell loops independently of the timeline and other cells", () => 
 });
 test("scene sources survive capture and project reload", async () => {
   const song = demo(),
-    t = song.tracks[0];
+    t = song.tracks[1];
+  const original = t.loops[0][0];
+  assert.notEqual(original, t.loops[3][0]);
   t.clips[0] = t.loops[3][0];
   const loaded = await read(JSON.stringify(song));
-  assert.equal(loaded.tracks[0].loops[0][0], -1);
+  assert.equal(loaded.tracks[1].loops[0][0], original);
   t.loops[0][0] = 999;
   await assert.rejects(read(JSON.stringify(song)), /scene pattern/);
 });

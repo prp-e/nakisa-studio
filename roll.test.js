@@ -4,22 +4,37 @@ import { demo, bar, events } from "./song.js";
 import { chordName, windowNotes, writable, assign } from "./roll.js";
 import { balance, delaySeconds } from "./effects.js";
 import { read } from "./files.js";
-test("the opening contains one Fmaj7 attack sustained through the fourth bar", async () => {
+test("Silk Road stays a three-part Am–Em–C–Fmaj7 groove throughout", async () => {
   const song = await read(JSON.stringify(demo()));
-  const track = song.tracks[2];
-  const notes = windowNotes(track, 0, 4);
-  assert.deepEqual(
-    [0, 1, 2, 3].map((b) => chordName(notes, b * bar)),
-    ["Am", "C", "Fmaj7", "Fmaj7"],
-  );
-  assert.equal(
-    notes.filter((n) => n.t === 2 * bar && n.d === 2 * bar).length,
-    4,
-  );
-  assert.equal(notes.filter((n) => n.t === 3 * bar).length, 0);
-  assert.equal(windowNotes(track, 3, 1).length, 4);
-  track.patch.arp = "Up";
-  assert.equal(events(track, -1, track.clips, 3).length, 8);
+  assert.equal(song.tracks.length, 3);
+  const [beat, lead, keys] = song.tracks;
+  const notes = windowNotes(keys, 0, 128);
+  for (let b = 0; b < 128; b++) {
+    assert.equal(chordName(notes, b * bar), ["Am", "Em", "C", "Fmaj7"][b % 4]);
+    assert.deepEqual(
+      events(beat, beat.clips[b])
+        .filter((n) => n.p === 0)
+        .map((n) => n.t),
+      [0, 48, 96, 144],
+    );
+    const phrase = events(lead, lead.clips[b]);
+    phrase.forEach((n, j) => {
+      if (j) assert(n.t >= phrase[j - 1].t + phrase[j - 1].d);
+    });
+  }
+});
+test("a held Fmaj7 continues through the fourth bar without a second attack", async () => {
+  const song = demo(),
+    track = song.tracks[2];
+  const id = track.clips[3];
+  track.clips[2] = id;
+  track.clips[3] = -1;
+  writable(song, track, 2).forEach((n) => (n.d = bar * 2));
+  const saved = (await read(JSON.stringify(song))).tracks[2];
+  assert.equal(windowNotes(saved, 3, 1).length, 4);
+  assert.equal(chordName(windowNotes(saved, 3, 1), 0), "Fmaj7");
+  saved.patch.arp = "Up";
+  assert.equal(events(saved, -1, saved.clips, 3).length, 8);
 });
 test("changing a repeated bar preserves the original notes and links its own scene slot", () => {
   const song = demo(),
