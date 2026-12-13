@@ -637,3 +637,25 @@ dialog p {
     width: 100px;
   }
 }
+#arrange .label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #151326;
+}
+#arrange .label.selected {
+  background: #392952;
+}
+#arrange .ruler {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+#editor .row input[type="range"] {
+  width: auto;
+  flex: 1;
+}
+#arrange .bars button,
+#arrange .ruler button {
+  overflow: hidden;
+}

@@ -51,7 +51,9 @@ export function arrange(song, ui, player) {
       ? btn("capture", ui.capture ? "Capturing" : "Capture", ui.capture)
       : btn("more", "+ 4 bars")) +
     btn("help", "?") +
-    '</div><div class="scroll"><div class="ruler">' +
+    '</div><div class="scroll"><div style="min-width:calc(var(--side) + ' +
+    length * 13 +
+    'px);height:100%"><div class="ruler">' +
     Array.from({ length }, (_, i) =>
       btn((live ? "scene:" : "seek:") + i, live ? "▶ " + letters[i] : i + 1),
     ).join("") +
@@ -102,7 +104,7 @@ export function arrange(song, ui, player) {
         );
       })
       .join("") +
-    "</div>"
+    "</div></div>"
   );
 }
 export function editor(song, ui) {

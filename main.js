@@ -115,10 +115,14 @@ function library() {
 }
 function replace(id, html) {
   const old = $(id + " .scroll"),
-    y = old?.scrollTop || 0;
+    y = old?.scrollTop || 0,
+    x = old?.scrollLeft || 0;
   $(id).innerHTML = html;
   const sc = $(id + " .scroll");
-  if (sc) sc.scrollTop = y;
+  if (sc) {
+    sc.scrollTop = y;
+    sc.scrollLeft = x;
+  }
 }
 function lanes() {
   replace("#arrange", arrange(song, ui, player));
@@ -138,6 +142,7 @@ function draw() {
   player.bus?.update(song.tracks);
 }
 function preview(p = tr().kit != null ? 0 : (notes()[0]?.p ?? 60)) {
+  lastPreview = performance.now();
   return player.preview(tr(), p);
 }
 async function play() {
@@ -653,7 +658,9 @@ document.onkeydown = (e) => {
   const key = "awsedftgyhujk".indexOf(e.key.toLowerCase());
   if (key >= 0) preview(tr().kit != null ? key % 8 : 60 + key);
 };
-let last = 0;
+let last = 0,
+  lastCanvas,
+  paintedMod;
 function frame(ms) {
   requestAnimationFrame(frame);
   if (ms - last < 42) return;
@@ -672,7 +679,17 @@ function frame(ms) {
             : player.pos / bar / tr().clips.length) +
         "%"),
   );
-  eclipse($("#sun"), patch(), player.analyser, player.running ? ms / 1000 : 0);
+  const canvas = $("#sun");
+  if (
+    player.running ||
+    lastCanvas !== canvas ||
+    patch().mod !== paintedMod ||
+    ms - lastPreview < 2400
+  ) {
+    eclipse(canvas, patch(), player.analyser, player.running ? ms / 1000 : 0);
+    lastCanvas = canvas;
+    paintedMod = patch().mod;
+  }
 }
 draw();
 requestAnimationFrame(frame);
