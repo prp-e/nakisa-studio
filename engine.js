@@ -9,11 +9,12 @@ function noise(c, d) {
   }
   return b;
 }
-export function mixer(c) {
+export function mixer(c, analyser) {
   const master = c.createDynamicsCompressor();
   master.threshold.value = -10;
   master.ratio.value = 8;
   master.connect(c.destination);
+  if (analyser) master.connect(analyser);
   const hall = c.createConvolver();
   hall.buffer = noise(c, 2.7);
   hall.connect(master);
