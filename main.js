@@ -1,3 +1,4 @@
+import { enterLive, livePattern, sectionAt } from "./scenes.js";
 import { bank, bar, demo, grids, kits, trackFor } from "./song.js";
 import { render } from "./engine.js";
 import { encode } from "./encode.js";
@@ -160,17 +161,28 @@ function add(kit = false) {
   }
   t.clips = Array(song.tracks[0].clips.length).fill(-1);
   t.clips[ui.b] = 0;
+  if (song.scenes)
+    t.loops = song.scenes.map((s, i) => Array(s.bars).fill(i % 4));
   song.tracks.push(t);
+  if (player.live) player.steps.push(0);
   player.live?.push(-1);
   select(song.tracks.length - 1);
   ui.mix = false;
 }
 function launch(i, id) {
+  player.follow = false;
   if (player.running) player.queued.set(i, id);
-  else player.live[i] = id;
+  else {
+    player.live[i] = id;
+    player.steps[i] = 0;
+    player.liveBar = Math.floor(player.pos / bar);
+  }
 }
 player.onBar = (b) => {
-  if (ui.capture) song.tracks.forEach((t, i) => (t.clips[b] = player.live[i]));
+  if (ui.capture)
+    song.tracks.forEach(
+      (t, i) => (t.clips[b] = livePattern(t, player.live[i], player.steps[i])),
+    );
   lanes();
 };
 function resetLive() {
@@ -207,7 +219,9 @@ async function action(str, e) {
       mark();
       const s = demo();
       if (a === "new") {
+        delete s.scenes;
         s.name = "Untitled";
+        s.bpm = 110;
         s.tracks = [trackFor(0)];
         s.tracks[0].clips[0] = 0;
       }
@@ -230,6 +244,7 @@ async function action(str, e) {
     case "start":
     case "seek": {
       const playing = player.running;
+      if (song.scenes && !player.live) select(ui.i, i || 0);
       player.stop((i || 0) * bar);
       if (playing) await player.play(song);
       break;
@@ -291,10 +306,10 @@ async function action(str, e) {
       song.tracks[i][a] = !song.tracks[i][a];
       break;
     case "live":
-      if (!player.live)
-        player.live = song.tracks.map(
-          (t) => t.clips[Math.floor(player.pos / bar)],
-        );
+      if (!player.live) enterLive(song, player, Math.floor(player.pos / bar));
+      break;
+    case "follow":
+      enterLive(song, player, Math.floor(player.pos / bar));
       break;
     case "arrange":
       resetLive();
@@ -310,7 +325,7 @@ async function action(str, e) {
     case "clip": {
       if (player.live) {
         select(i);
-        ui.pat = b;
+        ui.pat = tr().loops?.[b].find((id) => id >= 0) ?? (song.scenes ? 0 : b);
         launch(i, player.live[i] === b ? -1 : b);
         if (!player.running) await player.play(song);
       } else {
@@ -506,6 +521,14 @@ document.onchange = async (e) => {
       ui.grid = v;
       return roll();
     }
+    if (el.id === "section") {
+      const b = song.scenes[el.selectedIndex].start;
+      await action("seek:" + b, e);
+      const sc = $("#arrange .scroll");
+      sc.scrollLeft =
+        (b * (sc.scrollWidth - $(".label").offsetWidth)) / tr().clips.length;
+      return;
+    }
     if (el.id === "pattern") {
       ui.pat = letters.indexOf(v);
       return roll();
@@ -665,6 +688,9 @@ function frame(ms) {
   requestAnimationFrame(frame);
   if (ms - last < 42) return;
   last = ms;
+  const section = $("#section");
+  if (section && document.activeElement !== section)
+    section.selectedIndex = sectionAt(song, Math.floor(player.pos / bar));
   const t = (player.pos * 60) / song.bpm / 48;
   $("#clock").textContent =
     String(Math.floor(t / 60)).padStart(2, "0") +

@@ -659,3 +659,25 @@ dialog p {
 #arrange .ruler button {
   overflow: hidden;
 }
+.phrase {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 80%;
+  padding: 0 3px;
+}
+.phrase i {
+  flex: 1;
+  background: currentColor;
+}
+.phrase .now {
+  background: white;
+  box-shadow: 0 0 4px white;
+}
+#arrange .ruler .active {
+  color: #120e1d;
+  background: var(--mint);
+}
+#section {
+  max-width: 145px;
+}

@@ -5,6 +5,32 @@ export const letters = Array.from({ length: 512 }, (_, i) =>
 );
 export const noteName = (p) =>
   "C C# D D# E F F# G G# A A# B".split(" ")[p % 12] + (Math.floor(p / 12) - 1);
+function phrase(tr, scene, current) {
+  return (
+    '<span class="phrase">' +
+    tr.loops[scene]
+      .map((id, j) => {
+        const level =
+          id < 0
+            ? 0
+            : Math.min(
+                1,
+                0.17 + tr.patterns[id].reduce((sum, n) => sum + n.v, 0) * 0.15,
+              );
+        return (
+          '<i style="height:' +
+          Math.max(4, level * 100) +
+          "%;opacity:" +
+          (level ? 1 : 0.17) +
+          '" class="' +
+          (j === current ? "now" : "") +
+          '"></i>'
+        );
+      })
+      .join("") +
+    "</span>"
+  );
+}
 function thumbnail(tr, id) {
   if (id < 0) return "";
   let lines = "";
@@ -44,7 +70,9 @@ function thumbnail(tr, id) {
 }
 export function arrange(song, ui, player) {
   const live = player.live;
-  const length = live ? 4 : song.tracks[0].clips.length;
+  const length = live
+    ? (song.scenes?.length ?? 4)
+    : song.tracks[0].clips.length;
   return (
     '<div class="row">' +
     btn("arrange", "Arrange", !live) +
@@ -52,17 +80,31 @@ export function arrange(song, ui, player) {
     (live
       ? btn("capture", ui.capture ? "Capturing" : "Capture", ui.capture)
       : btn("more", "+ 4 bars")) +
+    (song.scenes
+      ? live
+        ? btn("follow", "Follow", player.follow, "Follow the song sections")
+        : '<select aria-label="Jump to section" id="section">' +
+          options(
+            song.scenes.map((s) => s.start + 1 + " · " + s.name),
+            "",
+          ) +
+          "</select>"
+      : "") +
     btn("help", "?") +
     '</div><div class="scroll"><div style="min-width:calc(var(--side) + ' +
-    length * 13 +
+    length * (live && song.scenes ? 68 : length > 32 ? 22 : 13) +
     'px);height:100%"><div class="ruler">' +
     Array.from({ length }, (_, i) =>
-      btn((live ? "scene:" : "seek:") + i, live ? "▶ " + letters[i] : i + 1),
+      btn(
+        (live ? "scene:" : "seek:") + i,
+        live ? "▶ " + escape(song.scenes?.[i].name ?? letters[i]) : i + 1,
+        live && player.live.every((id) => id === i),
+      ),
     ).join("") +
     "</div>" +
     song.tracks
       .map((tr, i) => {
-        const clips = live ? [0, 1, 2, 3] : tr.clips;
+        const clips = live ? Array.from({ length }, (_, i) => i) : tr.clips;
         return (
           '<div class="lane" style="--track:' +
           tr.color +
@@ -90,13 +132,25 @@ export function arrange(song, ui, player) {
                 b +
                 '" title="' +
                 (live ? "Launch or stop " : "Paint or erase ") +
-                (letters[id] || "empty") +
+                (live && song.scenes
+                  ? escape(song.scenes[b].name)
+                  : letters[id] || "empty") +
                 '" class="' +
                 (id >= 0 ? "clip " : "") +
                 (live && live[i] === id ? "current " : "") +
                 (queued || (!live && ui.i === i && ui.b === b) ? "focus" : "") +
                 '">' +
-                (queued ? "…" : thumbnail(tr, id)) +
+                (queued
+                  ? "…"
+                  : live && tr.loops
+                    ? phrase(
+                        tr,
+                        id,
+                        live[i] === id
+                          ? player.steps[i] % tr.loops[id].length
+                          : -1,
+                      )
+                    : thumbnail(tr, id)) +
                 "</button>"
               );
             })
