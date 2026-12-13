@@ -142,7 +142,11 @@ export function arrange(song, ui, player) {
                   ? escape(song.scenes[b].name)
                   : letters[id] || "empty") +
                 '" class="' +
-                (id >= 0 ? "clip " : "") +
+                (id >= 0
+                  ? "clip "
+                  : !live && !tr.audio && windowNotes(tr, b, 1).length
+                    ? "clip held "
+                    : "") +
                 (live && live[i] === id ? "current " : "") +
                 (!live && ui.i === i && b > ui.b && b < ui.b + ui.span
                   ? "in-range "
@@ -231,9 +235,9 @@ export function editor(song, ui) {
       !ui.live && tr.clips[ui.b] < 0 ? "Empty" : letters[ui.pat],
     ) +
     "</select>" +
-    btn("copy", "Copy") +
-    btn("paste", "Paste") +
-    btn("clear", "Clear") +
+    btn("copy", "Copy", false, "Copy notes starting in the selected bar") +
+    btn("paste", "Paste", false, "Paste into the selected bar") +
+    btn("clear", "Clear", false, "Clear notes starting in the selected bar") +
     "</div>";
   if (tr.audio)
     return (
@@ -307,7 +311,7 @@ export function editor(song, ui) {
         const row = kit ? p : top - p;
         if (row < 0 || row >= count) return "";
         return (
-          '<button class="note" title="Click to remove · Drag to resize · Shift-click for velocity" data-note="' +
+          '<button class="note" title="Drag to move · Right edge resizes · Click to remove · Shift-click for velocity" data-note="' +
           index +
           '" data-column="' +
           b +
