@@ -125,8 +125,16 @@ function replace(id, html) {
     sc.scrollLeft = x;
   }
 }
+let liveView = false,
+  lastVisibleBar = -1;
 function lanes() {
+  const changed = liveView !== !!player.live;
+  liveView = !!player.live;
   replace("#arrange", arrange(song, ui, player));
+  if (changed) {
+    $("#arrange .scroll").scrollLeft = 0;
+    lastVisibleBar = -1;
+  }
 }
 function roll() {
   replace("#editor", editor(song, ui));
@@ -200,7 +208,7 @@ async function action(str, e) {
       return;
     case "help":
       return show(
-        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Pick a track, choose a pattern A–D and click a bar to place it. Click the selected clip again to erase. Right-click a clip to edit it.</p><p>Click the grid to write notes. Drag to set length, click a note to remove, or Shift-click to apply velocity. T means triplet.</p><p>Live Loops launches cells on the next bar. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
+        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Pick a track, choose a pattern and click a bar to place it. Click the selected clip again to erase. Right-click a clip to edit it.</p><p>Click the grid to write notes. Drag to set length, click a note to remove, or Shift-click to apply velocity. T means triplet.</p><p>Silk Road has eight scenes. Follow plays them in order. Launch a scene or cell to loop it from the next bar. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
       );
     case "file":
       return show(
@@ -689,6 +697,16 @@ function frame(ms) {
   if (ms - last < 42) return;
   last = ms;
   const section = $("#section");
+  const column = Math.floor(player.pos / bar);
+  if (section && lastVisibleBar !== column) {
+    lastVisibleBar = column;
+    const sc = $("#arrange .scroll"),
+      side = $(".label").offsetWidth;
+    const step = (sc.scrollWidth - side) / tr().clips.length;
+    const x = step * column;
+    if (x < sc.scrollLeft || x + step > sc.scrollLeft + sc.clientWidth - side)
+      sc.scrollLeft = Math.max(0, x - step * 2);
+  }
   if (section && document.activeElement !== section)
     section.selectedIndex = sectionAt(song, Math.floor(player.pos / bar));
   const t = (player.pos * 60) / song.bpm / 48;

@@ -91,8 +91,10 @@ export function arrange(song, ui, player) {
           "</select>"
       : "") +
     btn("help", "?") +
-    '</div><div class="scroll"><div style="min-width:calc(var(--side) + ' +
-    length * (live && song.scenes ? 68 : length > 32 ? 22 : 13) +
+    '</div><div class="scroll"><div style="--lanes:' +
+    Math.max(6, song.tracks.length) +
+    ";min-width:calc(var(--side) + " +
+    length * (live && song.scenes ? 53 : length > 32 ? 22 : 13) +
     'px);height:100%"><div class="ruler">' +
     Array.from({ length }, (_, i) =>
       btn(

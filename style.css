@@ -207,7 +207,7 @@ summary {
 .lane {
   display: grid;
   grid-template-columns: var(--side) 1fr;
-  height: calc((100% - 33px) / 6);
+  height: calc((100% - 33px) / var(--lanes, 6));
   min-height: 49px;
   border-top: 1px solid #373047;
 }
