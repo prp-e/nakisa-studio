@@ -1,0 +1,72 @@
+import { mixer } from "./engine.js";
+import { bar } from "./song.js";
+export class Player {
+  pos = 0;
+  running = false;
+  loop = false;
+  live = null;
+  queued = new Map();
+  async init() {
+    if (!this.ctx) {
+      const c = (this.ctx = new AudioContext());
+      this.analyser = c.createAnalyser();
+      this.analyser.fftSize = 1024;
+      this.bus = mixer(c, this.analyser);
+    }
+    await this.ctx.resume();
+  }
+  reset() {
+    if (this.ctx) {
+      this.bus.dispose();
+      this.bus = mixer(this.ctx, this.analyser);
+    }
+  }
+  async preview(track, p) {
+    await this.init();
+    this.bus.update([track]);
+    this.bus.note(track, { p, v: 0.76 }, this.ctx.currentTime, 0.45);
+  }
+  async play(song) {
+    await this.init();
+    this.running = true;
+    this.next = this.ctx.currentTime + 0.04;
+    this.bus.update(song.tracks);
+    clearInterval(this.timer);
+    const pump = () => {
+      const tick = 60 / song.bpm / 48;
+      if (this.next < this.ctx.currentTime - 0.1)
+        this.next = this.ctx.currentTime;
+      while (this.next < this.ctx.currentTime + 0.085) {
+        const from = this.pos % bar,
+          b = Math.floor(this.pos / bar);
+        if (!from && this.live) {
+          for (const [i, id] of this.queued) this.live[i] = id;
+          this.queued.clear();
+          this.onBar?.(b);
+        }
+        song.tracks.forEach((tr, i) =>
+          this.bus.schedule(
+            tr,
+            this.live ? this.live[i] : tr.clips[b],
+            from,
+            from + 4,
+            this.next,
+            tick,
+          ),
+        );
+        this.next += tick * 4;
+        this.pos += 4;
+        if (this.loop && this.pos % bar === 0) this.pos -= bar;
+        this.pos %= bar * song.tracks[0].clips.length;
+      }
+    };
+    pump();
+    this.timer = setInterval(pump, 20);
+  }
+  stop(pos = 0) {
+    this.running = false;
+    clearInterval(this.timer);
+    this.pos = pos;
+    this.reset();
+  }
+}
