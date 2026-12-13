@@ -43,3 +43,12 @@ test("copy slices sustained notes and paste preserves both neighboring bars", ()
   assert.equal(copyBar(track, 0).notes[0].d, bar - 48);
   assert.equal(copyBar(track, 2).notes[0].d, 48);
 });
+test("an audio paste preserves the source slice and neighboring offsets", () => {
+  const track = { audio: {}, clips: [-1, 0, 0, 0, -1] };
+  const clip = copyBar(track, 2);
+  assert.equal(clip.offset, 1);
+  assert.equal(canPaste({ ...track, audio: {} }, clip), false);
+  pasteBar({}, track, 0, clip);
+  pasteBar({}, track, 2, copyBar(track, 3));
+  assert.deepEqual(track.audioOffsets, [1, 0, 2, 2, null]);
+});

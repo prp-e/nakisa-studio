@@ -92,6 +92,15 @@ export async function read(text, ctx) {
         )
       )
         throw Error("Invalid parameter");
+    if (
+      tr.audioOffsets != null &&
+      (!Array.isArray(tr.audioOffsets) ||
+        tr.audioOffsets.length > size ||
+        !tr.audioOffsets.every(
+          (v) => v === null || (Number.isInteger(v) && between(v, 0, 511)),
+        ))
+    )
+      throw Error("Invalid audio offsets");
     delete tr.audio;
     if (tr.source) {
       if (!/^data:audio\/[\w.+-]+(?:;[^,]*)?;base64,/.test(tr.source))

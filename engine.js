@@ -1,3 +1,4 @@
+import { audioBar } from "./bars.js";
 import { balance, delayLine, reverb } from "./effects.js";
 import { hit } from "./drums.js";
 import { bar, events, waves } from "./song.js";
@@ -169,10 +170,7 @@ export function mixer(c, analyser) {
     if (index < 0 && track.patch.arp === "Off") return;
     if (track.audio) {
       if (from !== 0) return;
-      let bars = 0;
-      if (column != null)
-        while (column > bars && track.clips[column - bars - 1] === index)
-          bars++;
+      const bars = audioBar(track, column);
       const seconds = bar * tick;
       const offset =
         (bars % Math.ceil(track.audio.duration / seconds)) * seconds;
