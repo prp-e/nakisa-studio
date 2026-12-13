@@ -1,3 +1,4 @@
+import { copyBar, canPaste, pasteBar } from "./bars.js";
 import { span, writable, assign, shapes } from "./roll.js";
 import {
   enterLive,
@@ -240,7 +241,7 @@ async function action(str, e) {
       return;
     case "help":
       return show(
-        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Click a timeline bar to start editing. Choose 1–16 bars and enable ↻ to loop that range. Shift-click a bar to copy the selected pattern. Edits to repeated bars are independent.</p><p>Choose Note or a chord shape. Click to draw, drag to hold across bars, drag a note to move it or pull its right edge to resize. Click a note to remove it or Shift-click for velocity.</p><p>Delay Sync follows BPM. D means dotted and T means triplet. Free uses the Time dial. Mix and Wet/Dry go from dry on the left to wet on the right.</p><p>Live Loops starts silent. Click ▶ or a cell to play one track. Later starts and stops wait for the next bar. Click the pending cell again to cancel. Enable Click for a metronome or Scenes for whole columns and Follow. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
+        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Click a timeline bar to start editing. Choose 1–16 bars and enable ↻ to loop that range. Right-click a timeline bar to copy it, then right-click a compatible destination to paste. Shift-click a bar to copy the selected pattern. Edits to repeated bars are independent.</p><p>Choose Note or a chord shape. Click to draw, drag to hold across bars, drag a note to move it or pull its right edge to resize. Click a note to remove it or Shift-click for velocity.</p><p>Delay Sync follows BPM. D means dotted and T means triplet. Free uses the Time dial. Mix and Wet/Dry go from dry on the left to wet on the right.</p><p>Live Loops starts silent. Click ▶ or a cell to play one track. Later starts and stops wait for the next bar. Click the pending cell again to cancel. Enable Click for a metronome or Scenes for whole columns and Follow. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
       );
     case "file":
       return show(
@@ -533,12 +534,49 @@ document.addEventListener("click", (e) => {
   const target = e.target.closest("[data-act]");
   if (target) action(target.dataset.act, e).catch(report);
 });
+let clipboardBar = null;
+const barMenu = $("#bar-menu");
 document.oncontextmenu = (e) => {
-  const clip = e.target.closest(".bars button");
-  if (clip) {
-    e.preventDefault();
-    action(clip.dataset.act, e).catch(report);
-  }
+  const cell = e.target.closest('.bars button[data-act^="clip:"]');
+  if (!cell) return;
+  e.preventDefault();
+  if (player.live) return;
+  const [, i, b] = cell.dataset.act.split(":").map(Number);
+  const track = song.tracks[i];
+  const source = copyBar(track, b);
+  const copy = $("#copy-bar"),
+    paste = $("#paste-bar");
+  barMenu.querySelector("strong").textContent =
+    "Bar " + (b + 1) + " · " + track.name;
+  copy.disabled = !source;
+  paste.disabled = !canPaste(track, clipboardBar);
+  paste.title = !clipboardBar
+    ? "Copy a bar first"
+    : paste.disabled
+      ? "Choose a compatible track"
+      : "Replace bar " + (b + 1);
+  copy.onclick = () => {
+    clipboardBar = source;
+    barMenu.hidePopover();
+    tell("Copied bar " + (b + 1));
+  };
+  paste.onclick = () => {
+    barMenu.hidePopover();
+    mark();
+    pasteBar(song, track, b, clipboardBar);
+    select(i, b);
+    ui.mix = false;
+    draw();
+    tell("Pasted into bar " + (b + 1));
+  };
+  barMenu.showPopover();
+  barMenu.style.left =
+    Math.max(4, Math.min(e.clientX, innerWidth - barMenu.offsetWidth - 6)) +
+    "px";
+  barMenu.style.top =
+    Math.max(4, Math.min(e.clientY, innerHeight - barMenu.offsetHeight - 6)) +
+    "px";
+  barMenu.querySelector("button:enabled")?.focus({ preventScroll: true });
 };
 async function audio(blob, name) {
   await player.init();
@@ -838,6 +876,7 @@ document.onpointerup = document.onpointercancel = () => {
   }
 };
 document.onkeydown = (e) => {
+  if (barMenu.matches(":popover-open")) return;
   if (modal.open || ["INPUT", "SELECT"].includes(e.target.tagName) || e.repeat)
     return;
   if (e.metaKey || e.ctrlKey) {
