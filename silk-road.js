@@ -240,18 +240,31 @@ function phrase(s, b) {
     notes[i].push({
       t,
       p,
-      d: Math.min(d, 192 - t),
+      d: Math.min(d, 192 * (16 - b) - t),
       v: Math.round(v * fade * 1000) / 1000,
     });
   }
   // Slowly moving open fifths and overlapping upper partials.
   if (s !== 7 || b < 15) {
-    [x, y, z].forEach((p, k) =>
-      put(2, k * (second ? 5 : 0), p, 192, 0.51 - k * 0.046),
-    );
+    // Opening cadence: Am | C | Fmaj7 (held for two bars).
+    if (s === 0 && b === 1)
+      [60, 64, 67].forEach((p, k) => put(2, 0, p, 192, 0.51 - k * 0.046));
+    else if (s === 0 && b === 2)
+      [53, 57, 60, 64].forEach((p, k) => put(2, 0, p, 384, 0.46 - k * 0.04));
+    else if (!second)
+      [x, y, z].forEach((p, k) =>
+        put(
+          2,
+          0,
+          p,
+          (s === 0 && b === 0) || (s === 7 && b === 14) ? 192 : 384,
+          0.51 - k * 0.046,
+        ),
+      );
     if ([3, 5, 6].includes(s) && second) put(2, 42, air, 148, 0.24);
   }
-  put(5, 0, second ? 52 : 45, 192, second ? 0.49 : 0.62);
+  if (!second) put(5, 0, 45, 384, 0.5);
+  if (second) put(5, 16, 52, 162, 0.35);
   if (pos === 3 || pos === 6) put(5, 50, z, 140, 0.34);
   const beatOn =
     (s === 1 && b >= 4) ||
@@ -322,7 +335,7 @@ function phrase(s, b) {
   const call = melody[s][b >> 1];
   if (!second && call !== ".")
     for (const [t, p, d] of calls[+call])
-      put(4, t, p, d, s === 4 ? 0.38 : 0.62);
+      put(4, t, p, t >= 120 ? d + 66 : d, s === 4 ? 0.38 : 0.62);
   if (second && [1, 5, 7].includes(pos)) {
     put(7, turn ? 96 : 36, z + 12, 24, 0.4);
     if (!turn) put(7, 120, y + 12, 24, 0.26);
@@ -336,8 +349,28 @@ export function silkRoad(trackFor, bank) {
     start: i * 16,
     bars: 16,
   }));
+  const fx = [
+    ["Room", "Digital", "Free"],
+    ["Room", "Digital", "Free"],
+    ["Hall", "Tape", "1/4"],
+    ["Plate", "Ping Pong", "1/8 D"],
+    ["Hall", "Tape", "1/8 D"],
+    ["Cathedral", "Digital", "Free"],
+    ["Room", "Ping Pong", "1/16 D"],
+    ["Cathedral", "Ping Pong", "1/8"],
+  ];
   const tracks = parts.map(([name, id, volume, pan, patch], i) => {
-    const tr = trackFor(i, { ...bank[id], ...patch, name });
+    const [reverbType, delayType, sync] = fx[i];
+    const tr = trackFor(i, {
+      ...bank[id],
+      ...patch,
+      name,
+      reverbType,
+      delayType,
+      sync,
+      space: patch.space * 0.54,
+      echo: patch.echo * 0.67,
+    });
     Object.assign(tr, {
       name,
       volume,
