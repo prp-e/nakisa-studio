@@ -96,7 +96,7 @@ export function arrange(song, ui, player) {
       : "") +
     btn("help", "?") +
     '</div><div class="scroll"><div style="--lanes:' +
-    Math.max(6, song.tracks.length) +
+    Math.max(3, song.tracks.length) +
     ";min-width:calc(var(--side) + " +
     length * (live && song.scenes ? 53 : length > 32 ? 22 : 13) +
     'px);height:100%"><div class="ruler">' +
