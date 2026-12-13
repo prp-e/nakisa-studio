@@ -1,10 +1,13 @@
 import { mixer } from "./engine.js";
+import { advanceLive, livePattern } from "./scenes.js";
 import { bar } from "./song.js";
 export class Player {
   pos = 0;
   running = false;
   loop = false;
   live = null;
+  steps = [];
+  follow = false;
   queued = new Map();
   async init() {
     if (!this.ctx) {
@@ -40,14 +43,15 @@ export class Player {
         const from = this.pos % bar,
           b = Math.floor(this.pos / bar);
         if (!from && this.live) {
-          for (const [i, id] of this.queued) this.live[i] = id;
-          this.queued.clear();
+          advanceLive(song, this, b);
           this.onBar?.(b);
         }
         song.tracks.forEach((tr, i) =>
           this.bus.schedule(
             tr,
-            this.live ? this.live[i] : tr.clips[b],
+            this.live
+              ? livePattern(tr, this.live[i], this.steps[i])
+              : tr.clips[b],
             from,
             from + 4,
             this.next,

@@ -1,3 +1,4 @@
+import { checkScenes } from "./scenes.js";
 import { bank, waves, bar } from "./song.js";
 export function download(data, name) {
   const url = URL.createObjectURL(data);
@@ -93,5 +94,6 @@ export async function read(text, ctx) {
       );
     }
   }
+  checkScenes(s);
   return s;
 }
