@@ -22,7 +22,7 @@
   "dependencies": {
     "wasm-media-encoders": "^0.7.0"
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A psychedelic music studio with synthesis, sequencing and live loops",
   "author": "prp-e",
   "main": "desktop/main.cjs"
