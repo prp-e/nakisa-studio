@@ -1,5 +1,11 @@
 import { span, writable, assign, shapes } from "./roll.js";
-import { enterLive, livePattern, sectionAt } from "./scenes.js";
+import {
+  enterLive,
+  queueCell,
+  followSong,
+  livePattern,
+  sectionAt,
+} from "./scenes.js";
 import { bank, bar, demo, grids, kits, trackFor } from "./song.js";
 import { render } from "./engine.js";
 import { encode } from "./encode.js";
@@ -205,14 +211,11 @@ function add(kit = false) {
   select(song.tracks.length - 1);
   ui.mix = false;
 }
-function launch(i, id) {
-  player.follow = false;
-  if (player.running) player.queued.set(i, id);
-  else {
-    player.live[i] = id;
-    player.steps[i] = 0;
-    player.liveBar = Math.floor(player.pos / bar);
-  }
+async function startLive() {
+  if (player.running) return;
+  // Start on a full downbeat even when entering from a paused arrangement.
+  player.pos -= player.pos % bar;
+  await player.play(song);
 }
 player.onBar = (b) => {
   if (ui.capture)
@@ -287,6 +290,10 @@ async function action(str, e) {
     }
     case "stop":
       player.stop();
+      if (player.live) {
+        enterLive(song, player, 0);
+        ui.capture = false;
+      }
       break;
     case "loop":
       player.loop = !player.loop;
@@ -349,10 +356,16 @@ async function action(str, e) {
       song.tracks[i][a] = !song.tracks[i][a];
       break;
     case "live":
-      if (!player.live) enterLive(song, player, Math.floor(player.pos / bar));
+      if (!player.live) {
+        const b = Math.floor(player.pos / bar);
+        player.stop(b * bar);
+        player.loop = false;
+        enterLive(song, player, b);
+      }
       break;
     case "follow":
-      enterLive(song, player, Math.floor(player.pos / bar));
+      followSong(song, player, Math.floor(player.pos / bar));
+      await startLive();
       break;
     case "arrange":
       resetLive();
@@ -362,15 +375,16 @@ async function action(str, e) {
       ui.capture = !ui.capture;
       break;
     case "scene":
-      song.tracks.forEach((_, n) => launch(n, i));
-      if (!player.running) await player.play(song);
+      player.follow = false;
+      song.tracks.forEach((_, n) => player.queued.set(n, i));
+      await startLive();
       break;
     case "clip": {
       if (player.live) {
         select(i);
         ui.pat = tr().loops?.[b].find((id) => id >= 0) ?? (song.scenes ? 0 : b);
-        launch(i, player.live[i] === b ? -1 : b);
-        if (!player.running) await player.play(song);
+        queueCell(player, i, b);
+        await startLive();
       } else {
         const paint = ui.pat;
         if (e.shiftKey && ui.i === i) {

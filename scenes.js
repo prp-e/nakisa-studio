@@ -4,6 +4,19 @@ export function sectionAt(song, b) {
   return song.scenes.findLastIndex((s) => s.start <= b);
 }
 export function enterLive(song, player, b) {
+  player.live = song.tracks.map(() => -1);
+  player.steps = song.tracks.map(() => 0);
+  player.liveBar = b;
+  player.follow = false;
+  player.queued.clear();
+}
+export function queueCell(player, i, id) {
+  player.follow = false;
+  const target = player.live[i] === id ? -1 : id;
+  if (player.queued.get(i) === target) player.queued.delete(i);
+  else player.queued.set(i, target);
+}
+export function followSong(song, player, b) {
   player.follow = !!song.scenes;
   player.live = song.tracks.map((t) =>
     song.scenes ? sectionAt(song, b) : t.clips[b],
@@ -20,9 +33,9 @@ export function livePattern(track, scene, step) {
   return phrase[step % phrase.length];
 }
 export function advanceLive(song, player, b) {
-  if (player.follow) enterLive(song, player, b);
+  if (player.follow) followSong(song, player, b);
   else if (player.liveBar !== b || player.loop)
-    player.steps = player.steps.map((n) => n + 1);
+    player.steps = player.steps.map((n, i) => (player.live[i] < 0 ? 0 : n + 1));
   player.liveBar = b;
   for (const [i, id] of player.queued) {
     player.live[i] = id;
