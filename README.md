@@ -27,10 +27,14 @@ Use Node.js 24 and npm. From the project folder run `npm ci`, then `npm run dev`
 
 1. Press **Space** to play. Select a track by name. Press **Hear** to audition it or play the A–K row on your keyboard, with W, E, T, Y and U for sharps.
 2. Pick a sound in Library. Drag a synth dial vertically and hold Shift for fine adjustment. **Save** on the instrument stores a preset in this browser. Saving under an existing custom name replaces that preset.
-3. Choose a pattern from the menu. Each pattern is one bar. Click the grid to add or remove a note, drag to set its length, or Shift-click to apply the selected velocity. Grids marked T use triplets. **Arp / FX** sets the arpeggiator for held chords.
-4. Click empty bars to place linked copies. Right-click a filled bar to edit its pattern. Click the currently selected clip to erase it. **+ Track** adds synths, drums or audio. The drum grid uses the same timing as the piano roll.
+3. Click the timeline bar where you want to start. Choose 1, 2, 4, 8 or 16 bars in **Piano Roll**. For the Silk Road opening, set Grid to **1/1**, choose **Minor** and click A3 in bar 1, then choose **Major** and click C4 in bar 2. Choose **Maj7** and drag from F3 in bar 3 to the end of bar 4. Switch back to **Note** for melodies.
+4. Drag notes to move them, drag the right edge to resize, click to delete, or Shift-click to set velocity. The loop button repeats the visible span. Copy, Paste and Clear act on notes starting in the selected bar. Shift-click another bar on that track to reuse the starting pattern. Editing an arrangement bar automatically separates it from other repeats. Use **Empty** in the pattern menu to remove a clip.
 5. In **Live Loops**, launch a cell or a scene. Changes during playback are queued for the next bar. **Capture** overwrites arrangement bars with the playing cells, including on wraparound. Switch back to **Arrange** to end capture.
 6. Use **File → Save project** to download a portable `.nakisa` file with the tracks, patches and imported audio. Reopen it with **File → Open project**. Save before closing or refreshing. **Export** downloads the arrangement in 44.1 kHz stereo WAV (16-bit PCM), MP3 or Ogg Vorbis with a six-second effects tail.
+
+## Delay and reverb
+
+Each track runs through delay, then reverb. Choose Digital for clear echoes, Tape for repeats that darken, or Ping Pong for alternating stereo echoes. In Free mode Time is in seconds. Sync derives time from BPM, including dotted (D) and triplet (T) values. Mix blends the direct and delayed signals. Room, Hall, Plate and Cathedral use different stereo impulse responses. Wet/Dry controls the reverb blend. Both controls run from fully dry at 0% to fully wet at 100%.
 
 ## Current limits
 

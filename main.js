@@ -236,7 +236,7 @@ async function action(str, e) {
       return;
     case "help":
       return show(
-        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Pick a track, choose a pattern and click a bar to place it. Click the selected clip again to erase. Right-click a clip to edit it.</p><p>Click the grid to write notes. Drag to set length, click a note to remove, or Shift-click to apply velocity. T means triplet.</p><p>Silk Road has eight scenes. Follow plays them in order. Launch a scene or cell to loop it from the next bar. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
+        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Click a timeline bar to start editing. Choose 1–16 bars and enable ↻ to loop that range. Shift-click a bar to copy the selected pattern. Edits to repeated bars are independent.</p><p>Choose Note or a chord shape. Click to draw, drag to hold across bars, drag a note to move it or pull its right edge to resize. Click a note to remove it or Shift-click for velocity.</p><p>Delay Sync follows BPM. D means dotted and T means triplet. Free uses the Time dial. Mix and Wet/Dry go from dry on the left to wet on the right.</p><p>Silk Road has eight scenes. Follow plays them in order. Launch a scene or cell to loop it from the next bar. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
       );
     case "file":
       return show(
