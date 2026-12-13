@@ -1,3 +1,4 @@
+import { silkRoad } from "./silk-road.js";
 export const bar = 192;
 export const grids = {
   "1/1": 192,
@@ -127,48 +128,5 @@ export function trackFor(i, patch = bank[0]) {
   };
 }
 export function demo() {
-  const tracks = [96, 16, 0, 51, 34, 65].map((id, i) => {
-    const tr = trackFor(i, bank[id]);
-    tr.name = [
-      "Kick & Groove",
-      "Rolling Bass",
-      "Silk Pad",
-      "Arp",
-      "Lead",
-      "Atmosphere",
-    ][i];
-    if (i === 0) tr.kit = 6;
-    tr.volume = [0.74, 0.65, 0.46, 0.39, 0.45, 0.32][i];
-    tr.clips = tr.clips.map((_, b) =>
-      b < [0, 2, 0, 4, 6, 0][i] || (b >= 14 && [0, 1, 3].includes(i))
-        ? -1
-        : Math.floor(b / 2) % 4,
-    );
-    tr.patterns.forEach((notes, j) => {
-      const root = [57, 53, 60, 55][j];
-      function add(t, p, d, v = 0.72) {
-        notes.push({ t, p, d, v });
-      }
-      for (let k = 0; k < 16; k++) {
-        if (i === 0) {
-          if (k % 4 === 0) add(k * 12, 0, 12, 1);
-          if (k % 2) add(k * 12, 2, 12, k % 4 === 3 ? 0.34 : 0.53);
-          if (k % 8 === 4) add(k * 12, 1, 12, 0.54);
-        }
-        if (i === 1 && k % 4)
-          add(k * 12, root - 24, 10, k % 4 === 2 ? 0.94 : 0.64);
-        if (i === 3 && k % 2 === 0)
-          add(k * 12, root + [12, 19, 24, 26, 19, 24, 31, 19][k / 2], 15, 0.56);
-      }
-      if (i === 2)
-        [0, j === 0 ? 3 : 4, 7].forEach((n) => add(0, root + n, 180, 0.55));
-      if (i === 4)
-        [12, 19, 17, 14, 12].forEach((n, k) =>
-          add([0, 36, 72, 96, 144][k], root + n, 24),
-        );
-      if (i === 5) add(0, root + 7, 168, 0.62);
-    });
-    return tr;
-  });
-  return { name: "Silk Road", bpm: 110, tracks };
+  return silkRoad(trackFor, bank);
 }
