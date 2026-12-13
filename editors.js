@@ -118,6 +118,13 @@ export function arrange(song, ui, player) {
           (i === ui.i ? "selected" : "") +
           '">' +
           btn("select:" + i, escape(tr.name)) +
+          (!live && song.tracks.length > 1
+            ? '<button class="remove-track" aria-label="Remove ' +
+              escape(tr.name) +
+              '" title="Remove track (undo available)" data-act="remove:' +
+              i +
+              '">×</button>'
+            : "") +
           "<div>" +
           btn("mute:" + i, "M", tr.mute, "Mute") +
           btn("solo:" + i, "S", tr.solo, "Solo") +

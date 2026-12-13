@@ -762,3 +762,22 @@ dialog p {
     grid-template-rows: 2.65fr 1.24fr minmax(143px, 1fr);
   }
 }
+
+.label:has(.remove-track) > button:first-child {
+  width: calc(100% - 23px);
+}
+.label > button.remove-track {
+  position: absolute;
+  right: 4px;
+  top: 1px;
+  width: 22px;
+  height: 22px;
+  text-align: center;
+  color: #c6b7da;
+  font-size: 17px;
+}
+.label > button.remove-track:hover,
+.label > button.remove-track:focus-visible {
+  color: white;
+  background: #862e51;
+}

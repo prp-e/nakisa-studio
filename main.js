@@ -323,10 +323,17 @@ async function action(str, e) {
     case "remove":
       if (song.tracks.length === 1) return tell("Keep at least one track");
       mark();
-      player.stop();
-      resetLive();
-      song.tracks.splice(ui.i, 1);
-      select(0);
+      {
+        const index = Number.isInteger(i) ? i : ui.i;
+        const wasPlaying = player.running;
+        const name = song.tracks[index].name;
+        player.stop(player.pos);
+        resetLive();
+        song.tracks.splice(index, 1);
+        select(Math.min(ui.i - (index < ui.i ? 1 : 0), song.tracks.length - 1));
+        if (wasPlaying) await player.play(song);
+        tell(name + " removed · Undo to restore");
+      }
       break;
     case "more":
       if (tr().clips.length >= 512) return tell("512 bar limit");
