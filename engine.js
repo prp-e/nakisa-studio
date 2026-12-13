@@ -189,9 +189,25 @@ export async function render(song) {
   );
   const bus = mixer(c);
   bus.update(song.tracks);
-  for (const tr of song.tracks)
-    tr.clips.forEach((v, i) =>
-      bus.schedule(tr, v, 0, bar, i * bar * tick, tick, i),
-    );
-  return c.startRendering();
+  // Keep the entire effects graph running, but avoid processing thousands
+  // of silent future voices in every audio quantum of a long arrangement.
+  const length = song.tracks[0].clips.length;
+  const batch = typeof c.suspend === "function" ? 4 : length;
+  function schedule(start) {
+    for (let i = start; i < Math.min(length, start + batch); i++) {
+      for (const tr of song.tracks)
+        bus.schedule(tr, tr.clips[i], 0, bar, i * bar * tick, tick, i);
+    }
+  }
+  schedule(0);
+  const pauses = [];
+  for (let i = batch; i < length; i += batch)
+    pauses.push(c.suspend(i * bar * tick - 0.1));
+  const result = c.startRendering();
+  for (const [index, pause] of pauses.entries()) {
+    await pause;
+    schedule((index + 1) * batch);
+    await c.resume();
+  }
+  return result;
 }

@@ -431,7 +431,7 @@ async function action(str, e) {
       tell("Rendering " + x.toUpperCase() + "…");
       try {
         const name = song.name;
-        download(await encode(await render(song), x), name + "." + x);
+        download(await encode(await render(snapshot()), x), name + "." + x);
         tell("Export ready");
       } finally {
         rendering = false;
