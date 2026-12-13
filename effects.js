@@ -1,3 +1,4 @@
+import { reverseDelay } from "./reverse.js";
 export const divisions = {
   "1/16": 0.25,
   "1/16 D": 0.375,
@@ -9,7 +10,7 @@ export const divisions = {
   "1/4 D": 1.5,
   "1/2": 2,
 };
-export const delays = ["Digital", "Tape", "Ping Pong"];
+export const delays = ["Digital", "Tape", "Ping Pong", "Reverse Delay"];
 export const spaces = ["Room", "Hall", "Plate", "Cathedral"];
 export const delaySeconds = (p, bpm) =>
   Object.hasOwn(divisions, p.sync)
@@ -68,9 +69,11 @@ export function delayLine(c, input, output) {
   const split = c.createChannelSplitter(2),
     swap = c.createChannelMerger(2);
   input.connect(dry).connect(output);
-  input.connect(pan).connect(delay);
-  delay.connect(wet).connect(output);
-  delay.connect(filter).connect(feedback);
+  input.connect(pan);
+  const repeats = c.createGain();
+  repeats.connect(wet).connect(output);
+  repeats.connect(filter).connect(feedback);
+  let reverse;
   split.connect(swap, 0, 1);
   split.connect(swap, 1, 0);
   let mode;
@@ -79,20 +82,37 @@ export function delayLine(c, input, output) {
     if (mode !== type) {
       feedback.disconnect();
       swap.disconnect();
-      if (type === "Ping Pong") {
-        feedback.connect(split);
-        swap.connect(delay);
-      } else feedback.connect(delay);
+      reverse?.stop();
+      reverse = null;
+      pan.disconnect();
+      delay.disconnect();
+      if (type === "Reverse Delay") {
+        reverse = reverseDelay(c, pan, repeats);
+        feedback.connect(pan);
+      } else {
+        pan.connect(delay).connect(repeats);
+        if (type === "Ping Pong") {
+          feedback.connect(split);
+          swap.connect(delay);
+        } else feedback.connect(delay);
+      }
       mode = type;
     }
     const [a, b] = balance(p.echo);
     set(dry.gain, a);
     set(wet.gain, b);
     set(pan.pan, type === "Ping Pong" ? -1 : 0);
-    set(delay.delayTime, delaySeconds(p, bpm));
+    if (reverse) reverse.update(delaySeconds(p, bpm));
+    else set(delay.delayTime, delaySeconds(p, bpm));
     set(filter.frequency, type === "Tape" ? 2400 : 20000);
     set(filter.Q, -6);
     set(feedback.gain, Math.min(0.78, p.feedback ?? 0.36));
   }
-  return { update, feedback };
+  return {
+    update,
+    dispose() {
+      reverse?.stop();
+      feedback.disconnect();
+    },
+  };
 }

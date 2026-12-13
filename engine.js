@@ -84,7 +84,7 @@ export function mixer(c, analyser) {
       }
       fresh = false;
     }
-    const bus = { input, update, lfo, feedback: echo.feedback };
+    const bus = { input, update, lfo, echo };
     channels.set(track, bus);
     return bus;
   }
@@ -192,7 +192,7 @@ export function mixer(c, analyser) {
     master.disconnect();
     channels.forEach((b) => {
       b.lfo.stop();
-      b.feedback.disconnect();
+      b.echo.dispose();
     });
   }
   return { update, note, schedule, dispose };
