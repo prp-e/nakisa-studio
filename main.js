@@ -87,6 +87,7 @@ function load(s) {
   player.live = null;
   player.queued.clear();
   ui.capture = false;
+  player.loop = false;
   song = s;
   select(s.scenes && s.tracks.length > 2 ? 2 : 0, 0);
   draw();
@@ -161,6 +162,12 @@ function draw() {
   ui.live = !!player.live;
   player.loopStart = ui.b * bar;
   player.loopEnd = (ui.b + span(tr(), ui)) * bar;
+  if (
+    player.loop &&
+    !player.live &&
+    (player.pos < player.loopStart || player.pos >= player.loopEnd)
+  )
+    player.pos = player.loopStart;
   $("#tempo").value = song.bpm;
   $("#title").value = song.name;
   $("#play").textContent = player.running ? "Ⅱ" : "▶";
@@ -173,7 +180,7 @@ function draw() {
 }
 function preview(p = tr().kit != null ? 0 : (notes()[0]?.p ?? 60)) {
   lastPreview = performance.now();
-  return player.preview(tr(), p);
+  return player.preview(tr(), p, song.bpm);
 }
 async function play() {
   if (player.running) player.stop(player.pos);

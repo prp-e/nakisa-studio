@@ -25,9 +25,9 @@ export class Player {
       this.bus = mixer(this.ctx, this.analyser);
     }
   }
-  async preview(track, p) {
+  async preview(track, p, bpm) {
     await this.init();
-    if (!this.running) this.bus.update([track]);
+    if (!this.running) this.bus.update([track], bpm);
     this.bus.note(track, { p, v: 0.76 }, this.ctx.currentTime, 0.45);
   }
   async play(song) {
@@ -42,6 +42,14 @@ export class Player {
       if (this.next < this.ctx.currentTime - 0.1)
         this.next = this.ctx.currentTime;
       while (this.next < this.ctx.currentTime + 0.085) {
+        if (
+          this.loop &&
+          !this.live &&
+          (this.pos < this.loopStart || this.pos >= this.loopEnd)
+        ) {
+          this.pos = this.loopStart;
+          chase = true;
+        }
         const from = this.pos % bar,
           b = Math.floor(this.pos / bar);
         if (!from && this.live) {
