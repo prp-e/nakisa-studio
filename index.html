@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nakisa Studio · Eclipse</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><svg
+          width="37"
+          height="30"
+          viewBox="0 0 37 30"
+          stroke-width="3"
+          stroke-linecap="round"
+        >
+          <path stroke="#b288fc" d="M3 13v5M9 8v14M15 3v24" />
+          <path stroke="#ff82be" d="M21 6v18M27 10v10M33 14v2" /></svg
+        >Nakisa Studio</strong
+      >
+      <button data-act="file">File</button
+      ><button data-act="undo" title="Undo">↶</button
+      ><button data-act="redo" title="Redo">↷</button>
+      <input id="title" aria-label="Project name" maxlength="42" />
+      <label
+        ><input
+          id="tempo"
+          type="number"
+          min="45"
+          max="220"
+          aria-label="Tempo"
+        />
+        BPM</label
+      ><span>4/4</span>
+      <div class="transport">
+        <button data-act="start" title="Return to start">|◀</button
+        ><button data-act="stop" title="Stop">■</button
+        ><button id="play" data-act="play" title="Play or pause (Space)">
+          ▶</button
+        ><button
+          class="record"
+          data-act="record"
+          title="Record microphone to a new track"
+        >
+          ●
+        </button>
+      </div>
+      <output id="clock">00:00.000</output>
+      <button id="loop" data-act="loop" title="Loop selected bar">↻</button>
+      <button data-act="export" class="active">⇧ Export</button>
+    </header>
+    <main>
+      <section id="workspace">
+        <div id="upper">
+          <aside class="panel">
+            <div class="row">
+              <b>Library</b><button data-act="add">+ Track</button>
+            </div>
+            <input
+              type="search"
+              id="search"
+              placeholder="Search presets…"
+              aria-label="Search preset library"
+            />
+            <div id="library"></div>
+          </aside>
+          <div id="arrange" class="panel"></div>
+        </div>
+        <section id="editor" class="panel"></section>
+      </section>
+      <section id="rack"></section>
+    </main>
+    <dialog id="modal"></dialog>
+    <div role="status" id="notice" hidden></div>
+    <input type="file" id="project" accept=".nakisa,.json" hidden /><input
+      type="file"
+      id="sample"
+      accept="audio/*"
+      hidden
+    />
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>

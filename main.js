@@ -1,0 +1,672 @@
+import { bank, bar, demo, grids, kits, trackFor } from "./song.js";
+import { render } from "./engine.js";
+import { encode } from "./encode.js";
+import { rack, btn, options, escape, angle } from "./rack.js";
+import { eclipse, curve } from "./eclipse.js";
+import { arrange, editor, letters } from "./editors.js";
+import { Player } from "./player.js";
+import { download, save, read } from "./files.js";
+const $ = (q) => document.querySelector(q),
+  all = (q) => document.querySelectorAll(q);
+const player = new Player(),
+  modal = $("#modal");
+let song = demo(),
+  user = JSON.parse(localStorage.getItem("nakisa-presets") || "[]");
+const ui = {
+  i: 2,
+  b: 0,
+  pat: 0,
+  oct: 48,
+  grid: "1/16",
+  v: 0.75,
+  mix: false,
+  capture: false,
+};
+const tr = () => song.tracks[ui.i],
+  patch = () => tr().patch,
+  notes = () => tr().patterns[ui.pat];
+let buffer,
+  toast,
+  recording,
+  drag,
+  edit,
+  rendering = false;
+const undo = [],
+  redo = [];
+function tell(s) {
+  clearTimeout(toast);
+  $("#notice").hidden = false;
+  $("#notice").textContent = s;
+  toast = setTimeout(() => ($("#notice").hidden = true), 3600);
+}
+function show(html) {
+  modal.innerHTML = html + "<hr>" + btn("close", "Close");
+  modal.showModal();
+}
+function snapshot() {
+  return {
+    ...song,
+    tracks: song.tracks.map(({ audio, source, ...t }) => ({
+      ...structuredClone(t),
+      audio,
+      source,
+    })),
+  };
+}
+function mark() {
+  undo.push(snapshot());
+  if (undo.length > 60) undo.shift();
+  redo.length = 0;
+}
+function restore(from, to) {
+  if (!from.length) return tell("No more edits");
+  to.push(snapshot());
+  load(from.pop());
+}
+function load(s) {
+  player.stop();
+  player.live = null;
+  player.queued.clear();
+  ui.capture = false;
+  song = s;
+  select(0, 0);
+  draw();
+}
+function select(i, b = ui.b) {
+  ui.i = i;
+  ui.b = b;
+  ui.pat = tr().clips[b] < 0 ? 0 : tr().clips[b];
+  const pitches = notes().map((n) => n.p);
+  ui.oct = pitches.length
+    ? Math.max(0, Math.floor(Math.min(...pitches) / 12) * 12)
+    : 48;
+}
+function library() {
+  const q = $("#search").value.toLowerCase(),
+    list = [...user, ...bank],
+    groups = new Map();
+  list.forEach((p, i) => {
+    if (!p.name.toLowerCase().includes(q)) return;
+    const g = i < user.length ? "My sounds" : p.group;
+    groups.set(
+      g,
+      (groups.get(g) || "") +
+        '<button data-act="sound:' +
+        i +
+        '" class="' +
+        (p.name === patch().name ? "chosen" : "") +
+        '">' +
+        escape(p.name) +
+        "</button>",
+    );
+  });
+  $("#library").innerHTML =
+    Array.from(
+      groups,
+      ([g, html]) =>
+        "<details " +
+        (q || g === patch().group || g === "My sounds" ? "open" : "") +
+        "><summary>" +
+        g +
+        "</summary>" +
+        html +
+        "</details>",
+    ).join("") || "No matching sounds";
+}
+function replace(id, html) {
+  const old = $(id + " .scroll"),
+    y = old?.scrollTop || 0;
+  $(id).innerHTML = html;
+  const sc = $(id + " .scroll");
+  if (sc) sc.scrollTop = y;
+}
+function lanes() {
+  replace("#arrange", arrange(song, ui, player));
+}
+function roll() {
+  replace("#editor", editor(song, ui));
+}
+function draw() {
+  $("#tempo").value = song.bpm;
+  $("#title").value = song.name;
+  $("#play").textContent = player.running ? "Ⅱ" : "▶";
+  $("#loop").classList.toggle("active", player.loop);
+  library();
+  lanes();
+  roll();
+  $("#rack").innerHTML = rack(tr());
+  player.bus?.update(song.tracks);
+}
+function preview(p = tr().kit != null ? 0 : (notes()[0]?.p ?? 60)) {
+  return player.preview(tr(), p);
+}
+async function play() {
+  if (player.running) player.stop(player.pos);
+  else await player.play(song);
+  draw();
+}
+function add(kit = false) {
+  const t = trackFor(song.tracks.length);
+  if (kit) {
+    t.kit = 0;
+    t.name = "Studio Drums";
+    t.patch.space = 0.06;
+    t.patch.echo = 0;
+  }
+  t.clips = Array(song.tracks[0].clips.length).fill(-1);
+  t.clips[ui.b] = 0;
+  song.tracks.push(t);
+  player.live?.push(-1);
+  select(song.tracks.length - 1);
+  ui.mix = false;
+}
+function launch(i, id) {
+  if (player.running) player.queued.set(i, id);
+  else player.live[i] = id;
+}
+player.onBar = (b) => {
+  if (ui.capture) song.tracks.forEach((t, i) => (t.clips[b] = player.live[i]));
+  lanes();
+};
+function resetLive() {
+  player.live = null;
+  player.queued.clear();
+  ui.capture = false;
+}
+async function action(str, e) {
+  const [a, x, y] = str.split(":"),
+    i = Number(x),
+    b = Number(y);
+  if (modal.open) modal.close();
+  switch (a) {
+    case "close":
+      return;
+    case "help":
+      return show(
+        "<h3>Play Silk Road</h3><p>Space plays or pauses. Use A S D F G H J K to audition notes. Drag dials vertically. Pick a track, choose a pattern A–D and click a bar to place it. Click the selected clip again to erase. Right-click a clip to edit it.</p><p>Click the grid to write notes. Drag to set length, click a note to remove, or Shift-click to apply velocity. T means triplet.</p><p>Live Loops launches cells on the next bar. Capture writes playing patterns over the timeline. Export renders the arrangement. Save your project from File before leaving.</p>",
+      );
+    case "file":
+      return show(
+        "<h3>Nakisa Studio</h3>" +
+          btn("new", "New project") +
+          btn("demo", "Silk Road demo") +
+          "<br>" +
+          btn("save", "Save project") +
+          btn("open", "Open project") +
+          "<br>" +
+          btn("import", "Import audio") +
+          btn("help", "Help"),
+      );
+    case "new":
+    case "demo": {
+      mark();
+      const s = demo();
+      if (a === "new") {
+        s.name = "Untitled";
+        s.tracks = [trackFor(0)];
+        s.tracks[0].clips[0] = 0;
+      }
+      return load(s);
+    }
+    case "save":
+      return save(song);
+    case "open":
+      return $("#project").click();
+    case "import":
+      return $("#sample").click();
+    case "record":
+      return record();
+    case "undo":
+      return restore(undo, redo);
+    case "redo":
+      return restore(redo, undo);
+    case "play":
+      return play();
+    case "start":
+    case "seek": {
+      const playing = player.running;
+      player.stop((i || 0) * bar);
+      if (playing) await player.play(song);
+      break;
+    }
+    case "stop":
+      player.stop();
+      break;
+    case "loop":
+      player.loop = !player.loop;
+      if (player.loop) player.pos = ui.b * bar;
+      break;
+    case "preview":
+      return preview();
+    case "key":
+      return preview(i);
+    case "add":
+      return show(
+        "<h3>Add track</h3>" +
+          btn("synth", "Synth") +
+          btn("drum", "Drums") +
+          btn("import", "Audio"),
+      );
+    case "synth":
+    case "drum":
+      mark();
+      add(a === "drum");
+      break;
+    case "track":
+      return show(
+        '<h3>Track</h3><input id="rename" maxlength="35" value="' +
+          escape(tr().name) +
+          '">' +
+          btn("rename", "Rename") +
+          btn("remove", "Delete track"),
+      );
+    case "rename":
+      mark();
+      tr().name = $("#rename").value || tr().name;
+      break;
+    case "remove":
+      if (song.tracks.length === 1) return tell("Keep at least one track");
+      mark();
+      player.stop();
+      resetLive();
+      song.tracks.splice(ui.i, 1);
+      select(0);
+      break;
+    case "more":
+      if (tr().clips.length >= 512) return tell("512 bar limit");
+      mark();
+      song.tracks.forEach((t) => t.clips.push(-1, -1, -1, -1));
+      break;
+    case "select":
+      select(i);
+      break;
+    case "mute":
+    case "solo":
+      mark();
+      song.tracks[i][a] = !song.tracks[i][a];
+      break;
+    case "live":
+      if (!player.live)
+        player.live = song.tracks.map(
+          (t) => t.clips[Math.floor(player.pos / bar)],
+        );
+      break;
+    case "arrange":
+      resetLive();
+      break;
+    case "capture":
+      if (!ui.capture) mark();
+      ui.capture = !ui.capture;
+      break;
+    case "scene":
+      song.tracks.forEach((_, n) => launch(n, i));
+      if (!player.running) await player.play(song);
+      break;
+    case "clip": {
+      if (player.live) {
+        select(i);
+        ui.pat = b;
+        launch(i, player.live[i] === b ? -1 : b);
+        if (!player.running) await player.play(song);
+      } else {
+        const id = song.tracks[i].clips[b],
+          same = ui.i === i && ui.b === b && ui.pat === id,
+          paint = ui.pat;
+        if (e.type === "contextmenu" || (id >= 0 && !same && ui.i !== i))
+          select(i, b);
+        else {
+          mark();
+          select(i, b);
+          ui.pat = paint;
+          tr().clips[b] = same ? -1 : paint;
+        }
+        if (player.loop) player.pos = b * bar;
+      }
+      break;
+    }
+    case "mix":
+      ui.mix = true;
+      break;
+    case "roll":
+      ui.mix = false;
+      break;
+    case "lower":
+    case "higher":
+      ui.oct = Math.max(0, Math.min(96, ui.oct + (a === "lower" ? -12 : 12)));
+      return roll();
+    case "copy":
+      buffer = structuredClone(notes());
+      return tell("Pattern copied");
+    case "paste":
+      if (!buffer || buffer.some((n) => n.p < 8 != (tr().kit != null)))
+        return tell("Copy a compatible pattern first");
+      mark();
+      tr().patterns[ui.pat] = structuredClone(buffer);
+      break;
+    case "clear":
+      mark();
+      notes().length = 0;
+      break;
+    case "sound":
+      mark();
+      if (tr().kit != null || tr().audio) add();
+      tr().patch = { ...[...user, ...bank][i] };
+      tr().name = patch().name;
+      preview();
+      break;
+    case "preset":
+      return show(
+        '<h3>Save to My sounds</h3><input id="newName" maxlength="40" value="' +
+          escape(patch().name) +
+          '">' +
+          btn("store", "Save preset"),
+      );
+    case "store": {
+      const name = $("#newName").value.trim();
+      if (!name) return;
+      mark();
+      patch().name = name;
+      patch().group = "My sounds";
+      user = [{ ...patch() }, ...user.filter((p) => p.name !== name)];
+      localStorage.setItem("nakisa-presets", JSON.stringify(user));
+      break;
+    }
+    case "fx":
+      return show(
+        '<h3>Arpeggiator</h3>Order <select id="arp">' +
+          options(["Off", "Up", "Down", "Bounce"], patch().arp) +
+          '</select> Step <select id="speed">' +
+          options(
+            ["1/4", "1/8", "1/16", "1/8 T", "1/16 T"],
+            Object.keys(grids).find((g) => grids[g] === patch().speed),
+          ) +
+          "</select><p>Hold chords in the piano roll. Use the rack below the oscillator to dial in distortion, delay and reverb.</p>" +
+          btn("apply", "Apply"),
+      );
+    case "apply":
+      mark();
+      patch().arp = $("#arp").value;
+      patch().speed = grids[$("#speed").value];
+      break;
+    case "export":
+      return show(
+        "<h3>Export arrangement</h3><p>Stereo · 44.1 kHz · Includes a six-second effects tail</p>" +
+          ["wav", "mp3", "ogg"]
+            .map((f) => btn("bounce:" + f, f.toUpperCase()))
+            .join(""),
+      );
+    case "bounce": {
+      if (rendering) return;
+      rendering = true;
+      player.stop();
+      draw();
+      tell("Rendering " + x.toUpperCase() + "…");
+      try {
+        const name = song.name;
+        download(await encode(await render(song), x), name + "." + x);
+        tell("Export ready");
+      } finally {
+        rendering = false;
+      }
+      return;
+    }
+  }
+  draw();
+}
+function report(err) {
+  console.error(err);
+  tell(err.message || "Unable to complete operation");
+}
+document.addEventListener("click", (e) => {
+  const target = e.target.closest("[data-act]");
+  if (target) action(target.dataset.act, e).catch(report);
+});
+document.oncontextmenu = (e) => {
+  const clip = e.target.closest(".bars button");
+  if (clip) {
+    e.preventDefault();
+    action(clip.dataset.act, e).catch(report);
+  }
+};
+async function audio(blob, name) {
+  await player.init();
+  const decoded = await player.ctx.decodeAudioData(await blob.arrayBuffer());
+  const source = await new Promise((ok, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(reader.result);
+    reader.onerror = fail;
+    reader.readAsDataURL(blob);
+  });
+  mark();
+  add();
+  const t = tr();
+  t.name = name;
+  t.source = source;
+  t.audio = decoded;
+  t.patch.space = 0;
+  t.patch.echo = 0;
+  t.patterns[0] = [{ t: 0, p: 60, d: bar, v: 1 }];
+  draw();
+  tell("Audio loaded. Pattern A plays the first bar.");
+}
+async function record() {
+  if (recording) {
+    recording.stop();
+    return;
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  try {
+    const rec = (recording = new MediaRecorder(stream)),
+      parts = [];
+    rec.ondataavailable = (e) => parts.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      recording = null;
+      $(".record").classList.remove("on");
+      audio(new Blob(parts, { type: rec.mimeType }), "Recording").catch(report);
+    };
+    rec.start();
+    $(".record").classList.add("on");
+    tell("Recording microphone · Click again to stop");
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    recording = null;
+    throw err;
+  }
+}
+document.onchange = async (e) => {
+  const el = e.target,
+    v = el.value;
+  try {
+    if (el.id === "project" && el.files[0]) {
+      await player.init();
+      const project = await read(await el.files[0].text(), player.ctx);
+      mark();
+      load(project);
+      el.value = "";
+      return;
+    }
+    if (el.id === "sample" && el.files[0]) {
+      await audio(el.files[0], el.files[0].name);
+      el.value = "";
+      return;
+    }
+    if (el.id === "grid") {
+      ui.grid = v;
+      return roll();
+    }
+    if (el.id === "pattern") {
+      ui.pat = letters.indexOf(v);
+      return roll();
+    }
+    if (el.id === "kit") {
+      mark();
+      tr().kit = kits.indexOf(v);
+      tr().name = v;
+      preview();
+    } else if (el.id === "title") {
+      mark();
+      song.name = v || "Untitled";
+    } else if (el.id === "tempo") {
+      mark();
+      song.bpm = Math.max(45, Math.min(220, +v));
+    } else if (el.dataset.wave) {
+      mark();
+      patch()[el.dataset.wave] = v;
+      preview();
+    } else return;
+    draw();
+  } catch (err) {
+    report(err);
+  }
+};
+let lastPreview = 0;
+function adjust(el) {
+  const { param, vol, pan } = el.dataset;
+  if (param) {
+    patch()[param] = +el.value;
+    all('[data-param="' + param + '"]').forEach((input) => {
+      input.value = el.value;
+      input.previousElementSibling.previousElementSibling.style.setProperty(
+        "--angle",
+        angle(+el.value, +input.min, +input.max),
+      );
+      input.title = param + " " + el.value;
+    });
+    all(".curve").forEach(
+      (svg, i) => (svg.outerHTML = curve(i ? "Filter" : "ADSR", patch())),
+    );
+    if (!player.running && performance.now() - lastPreview > 220) {
+      lastPreview = performance.now();
+      preview();
+    }
+  } else if (vol != null || pan != null) {
+    song.tracks[vol ?? pan][vol != null ? "volume" : "pan"] = +el.value;
+    if (vol != null)
+      all('[data-vol="' + vol + '"]').forEach(
+        (other) => (other.value = el.value),
+      );
+  } else return;
+  player.bus?.update(song.tracks);
+}
+document.oninput = (e) => {
+  const el = e.target;
+  if (el.id === "search") return library();
+  if (el.id === "velocity") ui.v = +el.value;
+  else if (el.type === "range") adjust(el);
+};
+function cell(e) {
+  const r = $("#notes").getBoundingClientRect(),
+    kit = tr().kit != null;
+  const row = Math.floor(((e.clientY - r.top) / r.height) * (kit ? 8 : 24));
+  return {
+    p: kit ? row : ui.oct + 23 - row,
+    t: Math.max(0, Math.min(bar - 1, ((e.clientX - r.left) / r.width) * bar)),
+  };
+}
+document.onpointerdown = (e) => {
+  if (e.button !== 0) return;
+  const el = e.target;
+  if (el.type === "range" && el.id !== "velocity") mark();
+  if (el.dataset.param) {
+    e.preventDefault();
+    el.focus();
+    el.setPointerCapture(e.pointerId);
+    drag = { el, y: e.clientY, v: +el.value };
+    return;
+  }
+  if (!el.closest("#notes")) return;
+  e.preventDefault();
+  mark();
+  const { p, t } = cell(e),
+    step = grids[ui.grid];
+  const existing = notes()[el.dataset.note];
+  if (existing && e.shiftKey) {
+    existing.v = ui.v;
+    roll();
+    lanes();
+    return;
+  }
+  const n = existing || { t: Math.floor(t / step) * step, p, d: step, v: ui.v };
+  if (!existing) {
+    notes().push(n);
+    preview(p);
+  }
+  edit = { n, existing, start: e.clientX, changed: false };
+  roll();
+  lanes();
+};
+document.onpointermove = (e) => {
+  if (drag) {
+    const { el, y, v } = drag;
+    el.value =
+      v + ((y - e.clientY) * (el.max - el.min)) / (e.shiftKey ? 1200 : 145);
+    adjust(el);
+    el.parentElement.querySelector("span").textContent = el.value;
+  }
+  if (edit && Math.abs(e.clientX - edit.start) > 4) {
+    const step = grids[ui.grid];
+    edit.n.d = Math.min(
+      bar - edit.n.t,
+      Math.max(step, Math.ceil((cell(e).t - edit.n.t) / step) * step),
+    );
+    edit.changed = true;
+    roll();
+    lanes();
+  }
+};
+document.onpointerup = document.onpointercancel = () => {
+  if (drag) {
+    drag = null;
+    $("#rack").innerHTML = rack(tr());
+    if (!player.running) preview();
+  }
+  if (edit) {
+    if (edit.existing && !edit.changed)
+      notes().splice(notes().indexOf(edit.n), 1);
+    edit = null;
+    roll();
+    lanes();
+  }
+};
+document.onkeydown = (e) => {
+  if (modal.open || ["INPUT", "SELECT"].includes(e.target.tagName) || e.repeat)
+    return;
+  if (e.metaKey || e.ctrlKey) {
+    if (e.key === "s" || e.key === "z") {
+      e.preventDefault();
+      action(e.key === "s" ? "save" : e.shiftKey ? "redo" : "undo", e);
+    }
+    return;
+  }
+  if (e.code === "Space") {
+    e.preventDefault();
+    play();
+    return;
+  }
+  const key = "awsedftgyhujk".indexOf(e.key.toLowerCase());
+  if (key >= 0) preview(tr().kit != null ? key % 8 : 60 + key);
+};
+let last = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (ms - last < 42) return;
+  last = ms;
+  const t = (player.pos * 60) / song.bpm / 48;
+  $("#clock").textContent =
+    String(Math.floor(t / 60)).padStart(2, "0") +
+    ":" +
+    (t % 60).toFixed(3).padStart(6, "0");
+  all(".cursor").forEach(
+    (el) =>
+      (el.style.left =
+        100 *
+          (el.parentNode.id === "notes"
+            ? (player.pos % bar) / bar
+            : player.pos / bar / tr().clips.length) +
+        "%"),
+  );
+  eclipse($("#sun"), patch(), player.analyser, player.running ? ms / 1000 : 0);
+}
+draw();
+requestAnimationFrame(frame);
